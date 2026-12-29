@@ -64,4 +64,96 @@ test.describe("market news", () => {
     await expect(page.getByRole("heading", { name: /Market news/i })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /Upcoming high-impact events/i })).toHaveCount(0);
   });
+
+  test("routine toggle persists in the URL and null impact reasons are hidden", async ({ page }) => {
+    const newsRequests: URL[] = [];
+    const calendarRequests: URL[] = [];
+    const headers = { "access-control-allow-origin": "*" };
+    const now = new Date().toISOString();
+    const base = {
+      source: "Test central bank",
+      provider: "fed",
+      url: "https://example.com/article",
+      published_at: now,
+      summary: null,
+      instruments: [],
+      currencies: ["USD"],
+      sentiment_hint: { score: 0, label: "neutral", heuristic: true },
+    };
+    await page.route("**/api/news**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/news/calendar") {
+        calendarRequests.push(url);
+        await route.fulfill({
+          contentType: "application/json",
+          headers,
+          body: JSON.stringify({
+            range: "both",
+            data_source: "FF calendar",
+            stale: false,
+            events: [],
+            providers: [
+              { provider: "forexfactory", status: "ok", note: "Holiday week: fewer releases expected." },
+              { provider: "forexfactory_nextweek", status: "error", error: "HTTP 404" },
+            ],
+          }),
+        });
+        return;
+      }
+      if (url.pathname === "/api/news/sources") {
+        await route.fulfill({ contentType: "application/json", headers, body: JSON.stringify({ sources: [] }) });
+        return;
+      }
+      newsRequests.push(url);
+      const items = [
+        { ...base, id: "a", title: "Policy rate decision", category: "central_bank", impact: "high", impact_reason: "central bank rate decision", is_routine: false },
+        { ...base, id: "b", title: "Gold market update", category: "commodities", impact: "low", impact_reason: null, is_routine: false },
+        ...(url.searchParams.get("include_routine") === "true"
+          ? [{ ...base, id: "c", title: "Routine auction schedule", category: "admin", impact: "low", impact_reason: null, is_routine: true }]
+          : []),
+      ];
+      await route.fulfill({
+        contentType: "application/json",
+        headers,
+        body: JSON.stringify({ data_source: "7 central-bank feeds + 3 market feeds + GDELT", items, providers: [] }),
+      });
+    });
+
+    await page.goto("/#/news", { waitUntil: "networkidle" });
+    const toggle = page.getByRole("switch", { name: /Show routine posts/ });
+    await expect(toggle).not.toBeChecked();
+    await expect(page.getByText("Source: 7 central-bank feeds + 3 market feeds + GDELT")).toBeVisible();
+    await expect(page.getByText("Routine auction schedule")).toHaveCount(0);
+
+    const withReason = page.locator("article").filter({ hasText: "Policy rate decision" });
+    const withoutReason = page.locator("article").filter({ hasText: "Gold market update" });
+    await expect(withReason).toContainText("Why it matters: central bank rate decision");
+    await expect(withoutReason).toBeVisible();
+    await expect(withoutReason).not.toContainText("Why it matters");
+
+    await expect(page.getByTestId("news-events")).toContainText("Next week's calendar is not available yet");
+    await expect(page.getByTestId("news-events")).toContainText("Holiday week: fewer releases expected.");
+    expect(calendarRequests.at(-1)?.searchParams.get("range")).toBe("both");
+    expect(newsRequests.at(-1)?.searchParams.get("limit")).toBe("200");
+    expect(newsRequests.at(-1)?.searchParams.get("include_routine")).toBe("false");
+
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeFocused();
+    await expect(page).toHaveURL(/include_routine=true/);
+    await expect(page.getByText("Routine auction schedule")).toBeVisible();
+    expect(newsRequests.at(-1)?.searchParams.get("include_routine")).toBe("true");
+
+    await page.getByRole("combobox", { name: "Category" }).selectOption("admin");
+    await expect(page).toHaveURL(/include_routine=true/);
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(toggle).toBeChecked();
+    await expect(page.getByText("Routine auction schedule")).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page).not.toHaveURL(/include_routine=true/);
+    await expect(page.getByText("Routine auction schedule")).toHaveCount(0);
+  });
 });

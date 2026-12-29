@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { NormalizedNewsItem } from "../api/newsTypes";
 import {
+  calendarNotices,
   filterNewsForPair,
   filterNewsItems,
   formatRelativeTime,
   newsRelevantToPair,
+  normalizeNewsItem,
+  normalizeNewsResponse,
   parseNewsFilters,
 } from "./news";
 
@@ -80,5 +83,44 @@ describe("news helpers", () => {
     expect(formatRelativeTime("2026-12-29T12:00:00Z", now)).toBe("12m ago");
     expect(formatRelativeTime("2026-12-29T14:12:00Z", now)).toBe("in 2h");
     expect(formatRelativeTime(null, now)).toBe("Time unknown");
+  });
+  it("hides routine posts unless the URL includes them", () => {
+    const normal = normalizeNewsItem({ id: "n", title: "Policy decision", impact: "high", is_routine: false }, 0)!;
+    const routine = normalizeNewsItem({ id: "r", title: "Central bank auction schedule", category: "admin", impact: "low", is_routine: true }, 1)!;
+    const hidden = parseNewsFilters(new URLSearchParams());
+    const shown = parseNewsFilters(new URLSearchParams("include_routine=true"));
+    expect(routine.isRoutine).toBe(true);
+    expect(hidden.includeRoutine).toBe(false);
+    expect(shown.includeRoutine).toBe(true);
+    expect(filterNewsItems([normal, routine], hidden).map((i) => i.id)).toEqual(["n"]);
+    expect(filterNewsItems([normal, routine], shown).map((i) => i.id)).toEqual(["n", "r"]);
+    expect(filterNewsItems([normal, routine], parseNewsFilters(new URLSearchParams("category=admin"))).length).toBe(0);
+  });
+
+  it("accepts a null impact reason and preserves the server order and source label", () => {
+    const feed = normalizeNewsResponse({
+      data_source: "7 central-bank feeds + 3 market feeds + GDELT",
+      items: [
+        { id: "a", title: "Medium item", impact: "med", impact_reason: "central bank communication" },
+        { id: "b", title: "High item", impact: "high", impact_reason: "central bank rate decision" },
+        { id: "c", title: "Low item", impact: "low", impact_reason: null },
+      ],
+    });
+    expect(feed.dataSource).toBe("7 central-bank feeds + 3 market feeds + GDELT");
+    expect(feed.items.map((i) => i.id)).toEqual(["a", "b", "c"]);
+    expect(feed.items[2].impactReason).toBe("");
+  });
+
+  it("describes missing next-week calendar data and shows supplied notes", () => {
+    const notices = calendarNotices({
+      providers: [
+        { provider: "forexfactory", status: "ok", note: "Holiday week: fewer releases expected." },
+        { provider: "forexfactory_nextweek", status: "error", error: "[forexfactory_nextweek] HTTP 404" },
+      ],
+    });
+    expect(notices).toHaveLength(2);
+    expect(notices[0]).toBe("Holiday week: fewer releases expected.");
+    expect(notices[1]).toContain("Next week's calendar is not available yet");
+    expect(calendarNotices({ providers: [{ provider: "forexfactory", status: "ok" }] })).toEqual([]);
   });
 });
