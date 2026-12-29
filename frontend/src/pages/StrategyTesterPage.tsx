@@ -747,7 +747,7 @@ export default function StrategyTesterPage() {
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--muted)" }}>
                     <span>
-                      Arrows: trade entries · Squares: trade exits · H/M/L: highest news impact on that bar, with headline count
+                      Arrows: trade entries · Squares: trade exits · H/M/L: highest news impact in each group, with headline count
                     </span>
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <input

@@ -48,6 +48,7 @@ import { useTheme } from "../../lib/themeContext";
 import type { PracticeTimeLabels } from "../../lib/practiceTime";
 import {
   aggregateNewsMarkers,
+  clusterNewsMarkers,
   nearestBarTime,
   type ChartNewsMarker,
   type ChartTradeMarker,
@@ -338,7 +339,10 @@ export function CandlestickChart({
   }, [theme, height]);
 
   const aggregatedNews = useMemo(
-    () => aggregateNewsMarkers(newsMarkers, candles.map((c) => c.time), includeLowNews),
+    () => {
+    const times = candles.map((c) => c.time);
+    return clusterNewsMarkers(aggregateNewsMarkers(newsMarkers, times, includeLowNews), times);
+  },
     [newsMarkers, candles, includeLowNews]
   );
   const chartNewsColors = theme === "light" ? NEWS_COLORS_LIGHT : NEWS_COLORS_DARK;
@@ -394,6 +398,24 @@ export function CandlestickChart({
         const time = nearestBarTime(times, marker.time);
         return time === null ? [] : [{ ...marker, time }];
       });
+      // Merge a same-bar or adjacent entry and exit so their labels do not overlap.
+      const tradeGroups: typeof visibleTradeMarkers = [];
+      const closeBars = Math.max(1, Math.ceil(times.length / 30));
+      const used = new Set<number>();
+      visibleTradeMarkers.forEach((marker, index) => {
+        if (used.has(index)) return;
+        const next = visibleTradeMarkers[index + 1];
+        if (
+          marker.kind === "entry" &&
+          next?.kind === "exit" &&
+          times.indexOf(next.time) - times.indexOf(marker.time) <= closeBars
+        ) {
+          used.add(index + 1);
+          tradeGroups.push({ ...marker, text: marker.text + " → Exit" });
+        } else {
+          tradeGroups.push(marker);
+        }
+      });
       const combined: SeriesMarker<Time>[] = [
         ...aggregatedNews.map((marker): SeriesMarker<Time> => ({
           time: marker.time as UTCTimestamp,
@@ -407,12 +429,12 @@ export function CandlestickChart({
                 : chartNewsColors.medium,
           text: marker.label,
         })),
-        ...visibleTradeMarkers.map((marker): SeriesMarker<Time> => {
+        ...tradeGroups.map((marker): SeriesMarker<Time> => {
           const opening = marker.kind === "entry";
-          const rising = opening ? marker.direction === "long" : marker.direction === "short";
+          const rising = marker.direction === "long";
           return {
             time: marker.time as UTCTimestamp,
-            position: opening ? "belowBar" : "aboveBar",
+            position: marker.direction === "long" ? (opening ? "belowBar" : "aboveBar") : opening ? "aboveBar" : "belowBar",
             shape: opening ? (marker.direction === "long" ? "arrowUp" : "arrowDown") : "square",
             color: theme === "light" ? (rising ? "#1d4ed8" : "#c2410c") : rising ? "#60a5fa" : "#fb923c",
             text: marker.text,

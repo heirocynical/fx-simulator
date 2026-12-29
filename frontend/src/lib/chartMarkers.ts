@@ -70,3 +70,34 @@ export function aggregateNewsMarkers(
       headlines: group.headlines,
     }));
 }
+
+/** Merge nearby bar groups when the full chart is too dense for separate labels. */
+export function clusterNewsMarkers(
+  groups: AggregatedNewsMarker[],
+  times: number[]
+): AggregatedNewsMarker[] {
+  const minGap = Math.max(1, Math.ceil(times.length / 24));
+  if (minGap <= 1) return groups;
+  const indices = new Map(times.map((time, index) => [time, index]));
+  const clusters: { start: number; items: AggregatedNewsMarker[] }[] = [];
+  for (const group of groups) {
+    const index = indices.get(group.time) ?? 0;
+    const last = clusters[clusters.length - 1];
+    if (last && index - last.start < minGap) last.items.push(group);
+    else clusters.push({ start: index, items: [group] });
+  }
+  return clusters.map(({ items }) => {
+    const anchor = items.reduce((best, item) => (RANK[item.impact] > RANK[best.impact] ? item : best));
+    const headlines = items.flatMap((item) => item.headlines);
+    return {
+      time: anchor.time,
+      impact: anchor.impact,
+      count: headlines.length,
+      label:
+        headlines.length > 1
+          ? LETTER[anchor.impact] + " " + String(headlines.length)
+          : LETTER[anchor.impact],
+      headlines,
+    };
+  });
+}
