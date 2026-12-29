@@ -60,7 +60,10 @@ export default function PracticeGamePage() {
   const view: "drill" | "progress" =
     searchParams.get("view") === "progress" ? "progress" : "drill";
 
-  const [pair, setPair] = useState<string>("EURUSD");
+  const initialPair = searchParams.get("pair")?.toUpperCase();
+  const [pair, setPair] = useState<string>(
+    initialPair && GAME_PAIRS.includes(initialPair) ? initialPair : "EURUSD"
+  );
   const [interval, setIntervalVal] = useState<"1d" | "1h">("1d");
   const [roundSeed, setRoundSeed] = useState<number>(101);
   const [round, setRound] = useState<GameRoundResponse | null>(null);
@@ -165,8 +168,42 @@ export default function PracticeGamePage() {
     }
   };
 
+  const hasRevealDates = Boolean(
+    reveal &&
+      Array.isArray(reveal.visible_dates) &&
+      reveal.visible_dates.length === (round?.visible_bars.length ?? -1)
+  );
+
   const displayedCandles: ChartCandle[] = useMemo(() => {
     if (!round) return [];
+    if (reveal && hasRevealDates && reveal.visible_dates) {
+      const visible: ChartCandle[] = round.visible_bars.map((b, idx) => {
+        const parsed = Math.floor(Date.parse(reveal.visible_dates![idx]) / 1000);
+        return {
+          time: Number.isFinite(parsed) ? parsed : ANON_BASE_UNIX + b.bar_index * ANON_STEP_SEC,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume,
+        };
+      });
+      const revealed: ChartCandle[] = reveal.revealed_bars.slice(0, revealedCount).map((b, idx) => {
+        const parsed = Math.floor(Date.parse(b.timestamp) / 1000);
+        return {
+          time: Number.isFinite(parsed)
+            ? parsed
+            : ANON_BASE_UNIX + (round.visible_bars.length + idx) * ANON_STEP_SEC,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume,
+        };
+      });
+      return [...visible, ...revealed];
+    }
+
     const visible: ChartCandle[] = round.visible_bars.map((b) => ({
       time: ANON_BASE_UNIX + b.bar_index * ANON_STEP_SEC,
       open: b.open,
@@ -186,23 +223,26 @@ export default function PracticeGamePage() {
       volume: b.volume,
     }));
     return [...visible, ...revealed];
-  }, [round, reveal, revealedCount]);
+  }, [round, reveal, revealedCount, hasRevealDates]);
 
   const practiceTime = useMemo(
-    () => buildPracticeTimeLabels(displayedCandles, round?.visible_bars.length ?? 0),
-    [displayedCandles, round]
+    () =>
+      hasRevealDates
+        ? undefined
+        : buildPracticeTimeLabels(displayedCandles, round?.visible_bars.length ?? 0),
+    [displayedCandles, round, hasRevealDates]
   );
 
   const priceLines: PriceLevelLine[] = useMemo(() => {
     if (!round) return [];
     const lines: PriceLevelLine[] = [
-      { price: round.last_close, title: "CUTOFF", color: "#38bdf8", dashed: true },
+      { price: round.last_close, title: "CUTOFF", color: "#f59e0b", dashed: true },
     ];
     if (reveal && revealedCount >= reveal.revealed_bars.length) {
       lines.push({
         price: reveal.exit_price,
         title: "REVEAL",
-        color: reveal.correct ? "#34d399" : "#fb7185",
+        color: reveal.correct ? "#38bdf8" : "#fb7185",
       });
     }
     return lines;
@@ -258,9 +298,9 @@ export default function PracticeGamePage() {
       )}
 
       {view === "drill" && round && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="fx-divider-grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px]">
           {/* Chart + Drawing Tools */}
-          <section aria-label="Practice round chart" className="fx-card flex flex-col gap-4 p-4">
+          <section aria-label="Practice round chart" className="flex flex-col gap-3 p-4">
             <div className="fx-card-toolbar">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="game-pair">
@@ -391,7 +431,7 @@ export default function PracticeGamePage() {
           </section>
 
           {/* Prediction & Evidence Panel */}
-          <aside aria-label="Prediction and evidence checklist" className="fx-card flex h-fit flex-col gap-4 p-4">
+          <aside aria-label="Prediction and evidence checklist" className="flex flex-col gap-4 p-4">
             <h2 className="m-0 text-sm font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
               1. Your Prediction
             </h2>

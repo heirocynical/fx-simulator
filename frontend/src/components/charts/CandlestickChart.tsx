@@ -345,6 +345,15 @@ export function CandlestickChart({
               typeof time === "number" ? practiceTime.ticks.get(time) ?? "" : "",
           },
         });
+      } else {
+        chart.applyOptions({
+          localization: {
+            timeFormatter: undefined,
+          },
+          timeScale: {
+            tickMarkFormatter: undefined,
+          },
+        });
       }
       series.applyOptions({
         priceFormat: {

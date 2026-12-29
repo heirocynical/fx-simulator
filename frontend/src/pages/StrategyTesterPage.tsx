@@ -256,9 +256,9 @@ export default function StrategyTesterPage() {
     const isLight = theme === "light";
     return {
       grid: isLight ? "#dce4ef" : "#1f2e48",
-      axis: isLight ? "#475569" : "#9eb0c9",
-      accent: isLight ? "#0f766e" : "#2dd4bf",
-      good: isLight ? "#047857" : "#34d399",
+      axis: isLight ? "#52525c" : "#9898a6",
+      accent: isLight ? "#b45309" : "#f59e0b",
+      good: isLight ? "#1d4ed8" : "#38bdf8",
       bad: isLight ? "#be123c" : "#fb7185",
       warn: isLight ? "#b45309" : "#fbbf24",
       info: isLight ? "#0369a1" : "#38bdf8",
