@@ -1,0 +1,99 @@
+{
+  "count": 6,
+  "instruments": [
+    {
+      "pair": "EURUSD",
+      "base": "EUR",
+      "quote": "USD",
+      "name": "Euro / US Dollar",
+      "asset_class": "fx",
+      "pip_size": 0.0001,
+      "is_proxy": false,
+      "proxy_symbol": null,
+      "proxy_note": null,
+      "providers": [
+        "frankfurter",
+        "open_er_api",
+        "yfinance"
+      ]
+    },
+    {
+      "pair": "GBPUSD",
+      "base": "GBP",
+      "quote": "USD",
+      "name": "British Pound / US Dollar",
+      "asset_class": "fx",
+      "pip_size": 0.0001,
+      "is_proxy": false,
+      "proxy_symbol": null,
+      "proxy_note": null,
+      "providers": [
+        "frankfurter",
+        "open_er_api",
+        "yfinance"
+      ]
+    },
+    {
+      "pair": "USDJPY",
+      "base": "USD",
+      "quote": "JPY",
+      "name": "US Dollar / Japanese Yen",
+      "asset_class": "fx",
+      "pip_size": 0.01,
+      "is_proxy": false,
+      "proxy_symbol": null,
+      "proxy_note": null,
+      "providers": [
+        "frankfurter",
+        "open_er_api",
+        "yfinance"
+      ]
+    },
+    {
+      "pair": "XAUUSD",
+      "base": "XAU",
+      "quote": "USD",
+      "name": "Gold / US Dollar",
+      "asset_class": "metal",
+      "pip_size": 0.01,
+      "is_proxy": true,
+      "proxy_symbol": "GC=F",
+      "proxy_note": "Historical OHLC uses COMEX Gold Futures (GC=F) proxy via yfinance; live spot via gold_api.",
+      "providers": [
+        "gold_api",
+        "yfinance"
+      ]
+    },
+    {
+      "pair": "XAGUSD",
+      "base": "XAG",
+      "quote": "USD",
+      "name": "Silver / US Dollar",
+      "asset_class": "metal",
+      "pip_size": 0.001,
+      "is_proxy": true,
+      "proxy_symbol": "SI=F",
+      "proxy_note": "Historical OHLC uses COMEX Silver Futures (SI=F) proxy via yfinance; live spot via gold_api.",
+      "providers": [
+        "gold_api",
+        "yfinance"
+      ]
+    },
+    {
+      "pair": "XPTUSD",
+      "base": "XPT",
+      "quote": "USD",
+      "name": "Platinum / US Dollar",
+      "asset_class": "metal",
+      "pip_size": 0.01,
+      "is_proxy": true,
+      "proxy_symbol": "PL=F",
+      "proxy_note": "Historical OHLC uses NYMEX Platinum Futures (PL=F) proxy via yfinance; live spot via gold_api.",
+      "providers": [
+        "gold_api",
+        "yfinance"
+      ]
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}

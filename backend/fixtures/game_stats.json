@@ -1,0 +1,81 @@
+{
+  "user_id": "default",
+  "total_rounds": 12,
+  "correct_rounds": 7,
+  "accuracy_pct": 58.33,
+  "current_streak": 2,
+  "best_streak": 4,
+  "avg_score": 64.5,
+  "calibration": [
+    {
+      "bucket": "0.0-0.5",
+      "count": 3,
+      "avg_confidence": 0.4,
+      "actual_accuracy": 0.33
+    },
+    {
+      "bucket": "0.5-0.75",
+      "count": 6,
+      "avg_confidence": 0.65,
+      "actual_accuracy": 0.67
+    },
+    {
+      "bucket": "0.75-1.0",
+      "count": 3,
+      "avg_confidence": 0.85,
+      "actual_accuracy": 0.67
+    }
+  ],
+  "by_pair": [
+    {
+      "key": "EURUSD",
+      "rounds": 7,
+      "correct": 4,
+      "accuracy_pct": 57.14
+    },
+    {
+      "key": "XAUUSD",
+      "rounds": 5,
+      "correct": 3,
+      "accuracy_pct": 60.0
+    }
+  ],
+  "by_evidence": [
+    {
+      "key": "trend",
+      "rounds": 9,
+      "correct": 6,
+      "accuracy_pct": 66.67
+    },
+    {
+      "key": "support_resistance",
+      "rounds": 6,
+      "correct": 4,
+      "accuracy_pct": 66.67
+    },
+    {
+      "key": "patterns",
+      "rounds": 5,
+      "correct": 2,
+      "accuracy_pct": 40.0
+    },
+    {
+      "key": "indicators",
+      "rounds": 8,
+      "correct": 5,
+      "accuracy_pct": 62.5
+    }
+  ],
+  "recent_history": [
+    {
+      "round_id": "rnd-fixture-001",
+      "pair": "EURUSD",
+      "interval": "1d",
+      "prediction": "up",
+      "actual_direction": "up",
+      "correct": true,
+      "score": 82.0,
+      "played_at": "2026-12-29T16:00:00Z"
+    }
+  ]
+}

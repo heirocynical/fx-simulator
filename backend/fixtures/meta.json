@@ -1,0 +1,22 @@
+{
+  "app_name": "FX Simulator API",
+  "version": "0.1.0",
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency.",
+  "simulation_warning": "SIMULATED OUTPUT \u2014 NOT A FORECAST. Monte Carlo paths are mathematical simulations based on historical return properties and assumptions; real markets experience regime shifts, gaps, and tail events.",
+  "supported_intervals": [
+    "1d",
+    "1h",
+    "15m",
+    "5m"
+  ],
+  "asset_classes": [
+    "fx",
+    "metal"
+  ],
+  "providers": [
+    "frankfurter",
+    "open_er_api",
+    "gold_api",
+    "yfinance"
+  ]
+}

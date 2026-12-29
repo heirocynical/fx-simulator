@@ -1,0 +1,18 @@
+{
+  "count": 1,
+  "docs": [
+    {
+      "slug": "01-forex-basics",
+      "title": "Forex Basics: Pairs, Pips, Lots, Spreads, and Sessions",
+      "summary": "How currency pairs are quoted, what pips and lots mean, how spreads create transaction cost, and when major sessions overlap.",
+      "order": 1,
+      "reading_time_min": 6,
+      "tags": [
+        "basics",
+        "mechanics",
+        "spreads"
+      ]
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}
