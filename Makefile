@@ -1,7 +1,7 @@
 .PHONY: run test test-live lint openapi
 
 PYTHON ?= .venv/bin/python
-RUFF ?= /workspace/quant-env/bin/ruff
+RUFF ?= $(shell if [ -x .venv/bin/ruff ]; then echo .venv/bin/ruff; else echo ruff; fi)
 
 run:
 	$(PYTHON) -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload

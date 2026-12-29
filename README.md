@@ -4,6 +4,14 @@
 
 An educational forex and precious-metals (XAU, XAG, XPT) trading simulator, strategy backtester, Monte Carlo risk explorer, and candlestick chart-reading practice app.
 
+## Screenshots
+
+![Strategy tester showing a historical gold backtest with trades and market news](docs/images/strategy-tester.png)
+
+![Chart-reading practice game with drawing tools](docs/images/practice-game.png)
+
+![Live currency and precious-metals rates board](docs/images/live-rates.png)
+
 ## Features
 
 1. **Pluggable Market Data Layer (Keyless APIs)**
@@ -31,20 +39,49 @@ An educational forex and precious-metals (XAU, XAG, XPT) trading simulator, stra
 5. **Honest Learning Docs**
    - In-app markdown guides in `docs/`, listed in the [docs index](docs/08-guide-index.md). **Learn** covers forex basics, risk management, position sizing, candlestick patterns, technical and fundamental analysis, trading psychology, and reading an economic calendar. **Market drivers** covers what moves currencies and precious metals.
 
+6. **Market News and Economic Calendar**
+   - Headlines from central banks and market-news sources, tagged by affected instrument and impact, with links to the original articles.
+   - Filters by instrument, category, impact and source; upcoming economic events; and news markers on the strategy tester chart. The practice game hides news until the round is revealed.
+
 ## Quickstart
 
-```bash
-# Run the API server on port 8000
-make run
+Requires Python 3.11 or later and Node.js 24. The following commands are for macOS and Linux.
 
+```bash
+git clone https://github.com/heirocynical/fx-simulator.git
+cd fx-simulator
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt ruff
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+The API runs at http://localhost:8000, with interactive API documentation at http://localhost:8000/docs.
+
+In a second terminal, from the repository root, start the web interface:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. To try the interface without the backend, run `VITE_API_MODE=mock npm run dev` in `frontend/`; it uses synthetic demo data. See the [frontend README](frontend/README.md) for more details.
+
+Run checks from the repository root with the virtual environment activated and `PYTHONPATH=.` set (on macOS and Linux, run `export PYTHONPATH=.`):
+
+```bash
 # Run unit tests (mocked network calls)
-make test
+python -m pytest
 
 # Run optional live provider smoke tests
-make test-live
+python -m pytest -m live
 
 # Lint backend & tests
-make lint
+ruff check backend tests
+
+# Lint, test, and build the frontend
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 **Optional:** Add FINNHUB_API_KEY to .env for richer metals and market news (personal use only; Finnhub's terms prohibit redistribution). See [.env.example](.env.example) for the available settings, and export the variables before starting the server.
