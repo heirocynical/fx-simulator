@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import re
+import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -19,10 +21,11 @@ USER_AGENT = "fx-simulator/0.1 (educational forex simulator; headlines and links
 SUMMARY_LIMIT = 300
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_QUERY = (
-    '("central bank" OR "interest rates" OR "exchange rate" OR "foreign exchange" OR forex '
-    'OR "Federal Reserve" OR "European Central Bank" OR "Bank of Japan" OR "Bank of England" '
-    'OR inflation OR "gold price" OR bullion) sourcelang:english'
+    '("central bank" OR "interest rates" OR "exchange rate" OR forex OR "Federal Reserve" '
+    'OR gold OR bullion OR silver OR platinum OR palladium OR "precious metals") '
+    "sourcelang:english"
 )
+GDELT_LASTUPDATE = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
 CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 TRACKING_PARAMS = re.compile(r"^(utm_|fbclid$|gclid$|mc_|ref$|cmpid$)")
@@ -269,6 +272,43 @@ def parse_gdelt(data: Any) -> list[NewsItem]:
             )
         )
     return items
+
+
+def parse_gdelt_bulk(content: bytes) -> list[NewsItem]:
+    """Extract relevant headlines from GDELT's 15-minute Global Knowledge Graph file."""
+    relevant = re.compile(
+        r"\b(forex|foreign exchange|exchange rates?|central banks?|federal reserve|"
+        r"european central bank|bank of (?:japan|england|canada)|fomc|ecb|"
+        r"interest rates?|inflation|currenc(?:y|ies)|u\.?s\.? dollar|"
+        r"gold|bullion|silver|platinum|palladium|precious metals|lbma|comex|"
+        r"yen|euro|sterling|oil prices|tariffs)\b",
+        re.IGNORECASE,
+    )
+    articles = []
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        info = z.infolist()[0]
+        if info.file_size > 80_000_000:
+            raise ValueError("GDELT bulk file is too large")
+        text = z.read(info).decode("utf-8", errors="replace")
+    for line in text.splitlines():
+        row = line.split("\t")
+        if len(row) < 27:
+            continue
+        m = re.search(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>", row[26])
+        if not m:
+            continue
+        title = html.unescape(m.group(1))
+        if not relevant.search(title) or not row[4].startswith(("http://", "https://")):
+            continue
+        articles.append(
+            {
+                "url": row[4],
+                "title": title,
+                "seendate": row[1][:8] + "T" + row[1][8:] + "Z",
+                "domain": row[3],
+            }
+        )
+    return parse_gdelt({"articles": articles})[:150]
 
 
 def _epoch(value: Any) -> str | None:

@@ -11,9 +11,11 @@ import respx
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.news import service as news_service
 from backend.news.classify import classify, sentiment_hint
 from backend.news.providers import (
     CALENDAR_URL,
+    GDELT_LASTUPDATE,
     GDELT_URL,
     RSS_FEEDS,
     parse_calendar,
@@ -132,6 +134,9 @@ def _rss_for(provider: str) -> str:
 def news(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     for var in KEY_VARS:
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(news_service, "GDELT_MIN_INTERVAL", 0.0)
+    monkeypatch.setattr(news_service, "GDELT_BACKOFF_BASE", 0.0)
+    monkeypatch.setattr(news_service, "GDELT_GRACE", 5.0)
     service = NewsService(DiskCache(tmp_path / "cache"))
     monkeypatch.setattr(app.state, "news", service, raising=False)
     return TestClient(app), service
@@ -146,6 +151,7 @@ def mock_all(router: respx.MockRouter, failing: set[str] | None = None) -> None:
         else:
             route.respond(200, text=_rss_for(feed.provider))
     gdelt = router.get(GDELT_URL)
+    router.get(GDELT_LASTUPDATE).respond(404)
     if "gdelt" in failing:
         gdelt.respond(429, text="Please limit requests")
     else:

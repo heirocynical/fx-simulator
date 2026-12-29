@@ -586,10 +586,11 @@ class NewsItem(BaseModel):
 
 class NewsProviderStatus(BaseModel):
     provider: str
-    status: Literal["ok", "stale", "error", "disabled", "timeout"]
+    status: Literal["ok", "stale", "error", "disabled", "timeout", "refreshing"]
     items: int = 0
     cached: bool = False
     error: str | None = None
+    note: str | None = None
     fetched_at: str | None = None
 
 
@@ -643,7 +644,9 @@ class NewsSourceInfo(BaseModel):
     requires_key: bool = False
     enabled: bool = True
     ttl_seconds: int
-    status: Literal["ok", "stale", "error", "disabled", "timeout", "unknown"] = "unknown"
+    status: Literal["ok", "stale", "error", "disabled", "timeout", "refreshing", "unknown"] = (
+        "unknown"
+    )
     last_success_at: str | None = None
     last_error: str | None = None
     items: int | None = None

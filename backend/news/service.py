@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import re
 import time
 from dataclasses import dataclass, field
@@ -17,6 +18,7 @@ from backend.config import DISCLAIMER
 from backend.news.classify import KNOWN_CURRENCIES, SENTIMENT_DISCLAIMER
 from backend.news.providers import (
     CALENDAR_URL,
+    GDELT_LASTUPDATE,
     GDELT_QUERY,
     GDELT_URL,
     RSS_FEEDS,
@@ -26,6 +28,7 @@ from backend.news.providers import (
     parse_calendar,
     parse_feed,
     parse_gdelt,
+    parse_gdelt_bulk,
     parse_keyed,
 )
 from backend.providers.base import DiskCache, ProviderError, utc_now_iso
@@ -39,7 +42,12 @@ from backend.schemas import (
 )
 
 NEWS_TTL = 900
-GDELT_TTL = 900
+GDELT_TTL = 3600
+GDELT_STALE_TTL = 14 * 24 * 3600
+GDELT_MIN_INTERVAL = 6.0
+GDELT_BACKOFF_BASE = 6.0
+GDELT_GRACE = 0.3
+GDELT_REQUEST_TIMEOUT = 20.0
 CALENDAR_TTL = 6 * 3600
 KEYED_TTL = 1800
 FAILURE_TTL = 300
@@ -151,6 +159,7 @@ class NewsService:
         self.cache = cache or DiskCache()
         self._locks: dict[str, asyncio.Lock] = {}
         self._status: dict[str, dict[str, Any]] = {}
+        self._gdelt_task: asyncio.Task | None = None
 
     # --- fetching -----------------------------------------------------------
 
@@ -242,28 +251,163 @@ class NewsService:
 
         return fetch
 
-    def _gdelt_fetch(self) -> Any:
-        async def fetch(client: httpx.AsyncClient) -> list[dict[str, Any]]:
-            resp = await self._get(
-                client,
-                "gdelt",
-                GDELT_URL,
-                params={
-                    "query": GDELT_QUERY,
-                    "mode": "artlist",
-                    "format": "json",
-                    "maxrecords": "75",
-                    "timespan": "24h",
-                    "sort": "datedesc",
-                },
-            )
+    async def _gdelt_api(self, client: httpx.AsyncClient) -> list[dict[str, Any]]:
+        """One combined FX and metals query; retries are spaced and jittered."""
+        last = "request failed"
+        for attempt in range(2):
+            now = time.time()
+            previous = self.cache.get("news", "gdelt:last_request") or 0.0
+            delay = GDELT_MIN_INTERVAL - (now - float(previous))
+            if delay > 0:
+                await asyncio.sleep(delay)
+            self.cache.set("news", "gdelt:last_request", time.time(), 3600)
+            retry_after = 0.0
             try:
-                data = resp.json()
-            except ValueError as exc:
-                raise ProviderError("gdelt", "invalid JSON from GDELT") from exc
-            return [i.model_dump() for i in parse_gdelt(data)]
+                resp = await client.get(
+                    GDELT_URL,
+                    params={
+                        "query": GDELT_QUERY,
+                        "mode": "artlist",
+                        "format": "json",
+                        "maxrecords": "250",
+                        "timespan": "48h",
+                        "sort": "datedesc",
+                    },
+                    timeout=GDELT_REQUEST_TIMEOUT,
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last = f"GDELT network error: {type(exc).__name__}"
+            else:
+                if resp.status_code == 200:
+                    try:
+                        data = {} if not resp.content.strip() else resp.json()
+                        if data == {}:
+                            data = {"articles": []}
+                        return [i.model_dump() for i in parse_gdelt(data)]
+                    except ValueError as exc:
+                        # GDELT sometimes returns a rate-limit notice with HTTP 200.
+                        last = "GDELT returned a non-JSON or unexpected response"
+                        if "limit requests" not in resp.text.lower():
+                            raise ProviderError("gdelt", last) from exc
+                else:
+                    last = f"HTTP {resp.status_code}"
+                    if resp.status_code not in (429, 500, 502, 503, 504):
+                        break
+                    header = resp.headers.get("Retry-After", "")
+                    if header.isdigit():
+                        retry_after = float(header)
+            if attempt == 0:
+                if retry_after > 60:
+                    break
+                backoff = GDELT_BACKOFF_BASE * (2**attempt)
+                await asyncio.sleep(max(retry_after, backoff + random.uniform(0, backoff / 2)))
+        raise ProviderError("gdelt", last)
 
-        return fetch
+    async def _gdelt_bulk(self, client: httpx.AsyncClient) -> list[dict[str, Any]]:
+        resp = await client.get(GDELT_LASTUPDATE, timeout=GDELT_REQUEST_TIMEOUT)
+        resp.raise_for_status()
+        match = re.search(
+            r"https?://data\.gdeltproject\.org/gdeltv2/(\d{14}\.gkg\.csv\.zip)", resp.text
+        )
+        if not match:
+            raise ProviderError("gdelt", "GDELT bulk index has no knowledge graph file")
+        url = "https://data.gdeltproject.org/gdeltv2/" + match.group(1)
+        resp = await client.get(url, timeout=GDELT_REQUEST_TIMEOUT)
+        resp.raise_for_status()
+        items = await asyncio.to_thread(parse_gdelt_bulk, resp.content)
+        return [i.model_dump() for i in items]
+
+    async def _refresh_gdelt(self) -> None:
+        try:
+            async with self._client() as client:
+                note = None
+                try:
+                    data = await self._gdelt_api(client)
+                except Exception as api_exc:
+                    try:
+                        data = await self._gdelt_bulk(client)
+                    except Exception as bulk_exc:
+                        raise ProviderError(
+                            "gdelt",
+                            f"{_redact(str(api_exc))}; bulk fallback failed: "
+                            f"{type(bulk_exc).__name__}",
+                        ) from bulk_exc
+                    note = f"{_redact(str(api_exc))}; using GDELT bulk data file"
+                now = utc_now_iso()
+                # Keep recent earlier headlines when a single bulk file adds only new ones.
+                if note:
+                    old = self.cache.get("news", "gdelt:stale")
+                    if old:
+                        merged = [NewsItem(**i) for i in data + old["data"]]
+                        merged.sort(key=lambda i: i.published_at, reverse=True)
+                        data = [i.model_dump() for i in dedupe(merged)[:300]]
+                if not data:
+                    old = self.cache.get("news", "gdelt:stale")
+                    if old and old["data"]:
+                        raise ProviderError("gdelt", "GDELT returned no items")
+                entry = {"data": data, "fetched_at": now, "note": note}
+                self.cache.set("news", "gdelt:fresh", entry, GDELT_TTL)
+                self.cache.set("news", "gdelt:stale", entry, GDELT_STALE_TTL)
+                self.cache._path_for("news", "gdelt:failures").unlink(missing_ok=True)
+        except Exception as exc:
+            failures = int(self.cache.get("news", "gdelt:failures") or 0) + 1
+            self.cache.set("news", "gdelt:failures", failures, 86400)
+            cooldown = min(3600, FAILURE_TTL * (2 ** min(failures - 1, 4)))
+            cooldown += random.uniform(0, cooldown / 4)
+            self.cache.set(
+                "news",
+                "gdelt:fresh",
+                {"error": _redact(str(exc))[:300], "data": None},
+                int(cooldown),
+            )
+        self._status["gdelt"] = self._gdelt_snapshot()[1].model_dump()
+
+    def _gdelt_running(self) -> bool:
+        return self._gdelt_task is not None and not self._gdelt_task.done()
+
+    def _gdelt_snapshot(self) -> tuple[Any, NewsProviderStatus]:
+        fresh = self.cache.get("news", "gdelt:fresh")
+        if fresh is not None and not fresh.get("error"):
+            return fresh["data"], NewsProviderStatus(
+                provider="gdelt",
+                status="ok",
+                items=len(fresh["data"]),
+                cached=True,
+                error=None,
+                note=fresh.get("note"),
+                fetched_at=fresh.get("fetched_at"),
+            )
+        error = fresh.get("error") if fresh else None
+        stale = self.cache.get("news", "gdelt:stale")
+        if stale is not None:
+            return stale["data"], NewsProviderStatus(
+                provider="gdelt",
+                status="stale",
+                items=len(stale["data"]),
+                cached=True,
+                error=error,
+                note=stale.get("note"),
+                fetched_at=stale.get("fetched_at"),
+            )
+        if self._gdelt_running():
+            return None, NewsProviderStatus(provider="gdelt", status="refreshing", error=error)
+        return None, NewsProviderStatus(
+            provider="gdelt", status="error", error=error or "GDELT data not yet available"
+        )
+
+    def _start_gdelt(self) -> None:
+        loop = asyncio.get_running_loop()
+        if self._gdelt_task is not None and not self._gdelt_task.done():
+            if self._gdelt_task.get_loop() is loop:
+                return
+            self._gdelt_task = None
+        if self.cache.get("news", "gdelt:fresh") is None:
+            self._gdelt_task = loop.create_task(self._refresh_gdelt())
+
+    async def wait_for_gdelt(self) -> None:
+        task = self._gdelt_task
+        if task is not None and not task.done():
+            await asyncio.shield(task)
 
     def _keyed_fetch(self, spec: KeyedSpec, key: str) -> Any:
         async def fetch(client: httpx.AsyncClient) -> list[dict[str, Any]]:
@@ -327,12 +471,13 @@ class NewsService:
     ) -> NewsResponse:
         jobs: dict[str, Any] = {}
         disabled: list[NewsProviderStatus] = []
+        # GDELT refreshes independently and never holds up the other providers.
+        self._start_gdelt()
         async with self._client() as client:
             for spec in RSS_FEEDS:
                 jobs[spec.provider] = self._load(
                     client, spec.provider, spec.ttl_seconds, self._feed_fetch(spec), refresh
                 )
-            jobs["gdelt"] = self._load(client, "gdelt", GDELT_TTL, self._gdelt_fetch(), refresh)
             for ks in KEYED:
                 key = os.environ.get(ks.env_var, "").strip()
                 if key:
@@ -343,8 +488,13 @@ class NewsService:
                     disabled.append(NewsProviderStatus(provider=ks.provider, status="disabled"))
             results = await self._gather(jobs)
 
+        if self._gdelt_running() and GDELT_GRACE > 0:
+            assert self._gdelt_task is not None
+            await asyncio.wait({self._gdelt_task}, timeout=GDELT_GRACE)
+        results = {"gdelt": self._gdelt_snapshot(), **results}
+
         statuses = [status for _, status in results.values()] + disabled
-        if not any(s.status in ("ok", "stale") for (s,) in [(s,) for s in statuses]):
+        if not any(s.status in ("ok", "stale") for s in statuses):
             raise ProviderError("news", "All news providers failed")
 
         items = [NewsItem(**row) for data, _ in results.values() if data for row in data]
