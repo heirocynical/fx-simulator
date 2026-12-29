@@ -2,6 +2,7 @@
 title: Fundamental Analysis: Interest Rates, Inflation, and Central Banks
 summary: What actually drives multi-week and multi-month currency trends: rate differentials, CPI, central bank policy, and risk sentiment.
 order: 6
+category: Learn
 tags: fundamentals, macro, central-banks, cpi
 ---
 
@@ -39,3 +40,12 @@ Rate decisions, policy statements, and press conferences frequently cause sharp 
 ## 5. Trading Around News
 
 During major releases (CPI, NFP, FOMC), spreads can widen dramatically and stop orders can suffer significant slippage. Many disciplined traders flatten or reduce risk ahead of scheduled tier-1 releases.
+
+## Related guides
+
+- [How to Read an Economic Calendar](09-economic-calendar.md)
+- [Market Drivers: Central Banks, Carry Trades, and Inflation](10-central-banks-and-inflation.md)
+- [Market Drivers: Jobs, Growth, and External Balances](11-jobs-growth-and-trade.md)
+- [Market Drivers: Risk Sentiment, Commodities, and Politics](12-risk-commodities-and-politics.md)
+- [Market Drivers: Liquidity, Positioning, and Precious Metals](13-liquidity-positioning-and-metals.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

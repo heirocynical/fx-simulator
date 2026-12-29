@@ -28,6 +28,15 @@ def _parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, body
 
 
+CATEGORIES: dict[str, str] = {"learn": "Learn", "market-drivers": "Market drivers"}
+
+
+def resolve_section(value: str) -> str | None:
+    """Resolve a display name or a section id, ignoring case."""
+    key = value.strip().lower().replace("_", "-").replace(" ", "-")
+    return key if key in CATEGORIES else None
+
+
 class DocsService:
     """Loads educational Markdown guides from the docs/ directory."""
 
@@ -42,6 +51,14 @@ class DocsService:
         summary = meta.get("summary") or ""
         order = int(meta.get("order", "99"))
         tags = [t.strip() for t in meta.get("tags", "").split(",") if t.strip()]
+        raw_category = meta.get("category") or meta.get("section") or "Learn"
+        section = resolve_section(raw_category)
+        # Custom categories remain readable; the bundled guides use the two standard ones.
+        if section is None:
+            category = raw_category
+            section = raw_category.strip().lower().replace(" ", "-")
+        else:
+            category = CATEGORIES[section]
         words = len(body.split())
         reading_time = max(1, math.ceil(words / 200))
         return (
@@ -52,17 +69,28 @@ class DocsService:
                 order=order,
                 reading_time_min=reading_time,
                 tags=tags,
+                category=category,
+                section=section,
             ),
             body,
         )
 
-    def list_docs(self) -> DocsListResponse:
+    def list_docs(self, category: str | None = None) -> DocsListResponse:
+        wanted = None
+        if category is not None:
+            wanted = resolve_section(category)
+            if wanted is None:
+                raise ValueError(
+                    "Unknown category. Use 'Learn' (learn) or 'Market drivers' (market-drivers)."
+                )
         if not self.docs_dir.exists():
             return DocsListResponse(count=0, docs=[], disclaimer=DISCLAIMER)
         summaries: list[DocSummary] = []
         for path in sorted(self.docs_dir.glob("*.md")):
             summary, _ = self._load_one(path)
             summaries.append(summary)
+        if wanted is not None:
+            summaries = [d for d in summaries if d.section == wanted]
         summaries.sort(key=lambda d: (d.order, d.slug))
         return DocsListResponse(count=len(summaries), docs=summaries, disclaimer=DISCLAIMER)
 

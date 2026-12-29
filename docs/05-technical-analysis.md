@@ -2,6 +2,7 @@
 title: Technical Analysis: Trend, Support/Resistance, and Indicators
 summary: Practical guide to moving averages, RSI, MACD, Bollinger Bands, and ATR — what each measures, how they lag, and how to avoid indicator overload.
 order: 5
+category: Learn
 tags: technical-analysis, indicators, trend
 ---
 
@@ -43,3 +44,8 @@ Before adding indicators, read raw structure:
 ## 3. Avoiding Overfitting
 
 Stacking five correlated oscillators creates **false confidence** without adding new information. If you tweak parameters until a backtest looks great on past data, you are likely fitting noise — always test on unseen out-of-sample periods.
+
+## Related guides
+
+- [Market Drivers: Liquidity, Positioning, and Precious Metals](13-liquidity-positioning-and-metals.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

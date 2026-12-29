@@ -190,7 +190,7 @@ def test_all_api_endpoints_roundtrip(tmp_path: Path) -> None:
 
     # Docs
     docs = client.get("/api/docs").json()
-    assert docs["count"] == 7
+    assert docs["count"] == 13
     doc = client.get(f"/api/docs/{docs['docs'][0]['slug']}")
     assert doc.status_code == 200 and len(doc.json()["content_markdown"]) > 100
     assert client.get("/api/docs/nonexistent").status_code == 404

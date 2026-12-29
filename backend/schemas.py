@@ -486,9 +486,15 @@ class DocSummary(BaseModel):
     slug: str
     title: str
     summary: str
-    order: int
+    order: int = Field(..., description="Position in the full guide list, ascending.")
     reading_time_min: int
     tags: list[str]
+    category: str = Field(
+        "Learn", description="Navigation group display name: 'Learn' or 'Market drivers'."
+    )
+    section: str = Field(
+        "learn", description="Stable navigation group id: 'learn' or 'market-drivers'."
+    )
 
 
 class DocsListResponse(BaseModel):
