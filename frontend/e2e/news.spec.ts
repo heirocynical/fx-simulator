@@ -186,7 +186,9 @@ test.describe("market news", () => {
     const before = (await list.locator("li").allTextContents()).join(" ");
     expect(before).not.toContain("highest impact low");
     expect(before).toMatch(/highest impact (high|medium)/);
+    const total = (text: string) =>
+      [...text.matchAll(/(\d+) news items?,/g)].reduce((sum, match) => sum + Number(match[1]), 0);
     await page.getByRole("checkbox", { name: "Show low-impact news on chart" }).check();
-    await expect(list).toContainText("highest impact low");
+    await expect.poll(async () => total((await list.locator("li").allTextContents()).join(" "))).toBeGreaterThan(total(before));
   });
 });

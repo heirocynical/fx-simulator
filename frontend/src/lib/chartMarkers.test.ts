@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateNewsMarkers } from "./chartMarkers";
+import { aggregateNewsMarkers, clusterNewsMarkers } from "./chartMarkers";
 
 const day = 86400;
 const start = Date.parse("2026-12-01T00:00:00Z") / 1000;
@@ -34,5 +34,21 @@ describe("aggregateNewsMarkers", () => {
     expect(aggregateNewsMarkers(news, bars)).toEqual([]);
     expect(aggregateNewsMarkers(news, bars, true)[0]).toMatchObject({ count: 2, label: "L 2" });
     expect(aggregateNewsMarkers(news, [])).toEqual([]);
+  });
+  it("merges nearby groups on a dense chart without losing headlines", () => {
+    const dense = Array.from({ length: 120 }, (_, i) => start + i * day);
+    const groups = aggregateNewsMarkers(
+      [
+        { time: dense[10], text: "A", impact: "medium" },
+        { time: dense[11], text: "B", impact: "high" },
+        { time: dense[12], text: "C", impact: "medium" },
+        { time: dense[60], text: "D", impact: "medium" },
+      ],
+      dense
+    );
+    expect(clusterNewsMarkers(groups, dense)).toEqual([
+      { time: dense[11], impact: "high", count: 3, label: "H 3", headlines: ["A", "B", "C"] },
+      { time: dense[60], impact: "medium", count: 1, label: "M", headlines: ["D"] },
+    ]);
   });
 });
