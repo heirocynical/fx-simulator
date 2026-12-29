@@ -689,6 +689,18 @@ export interface components {
             score: number;
             /** Cutoff Date */
             cutoff_date: string;
+            /**
+             * Visible Dates
+             * @description Timestamps of the bars that were visible before the reveal, in the same order. Returned only after the reveal; null for rounds created before this field existed.
+             */
+            visible_dates?: string[] | null;
+            /**
+             * Is Proxy
+             * @default false
+             */
+            is_proxy: boolean;
+            /** Proxy Note */
+            proxy_note?: string | null;
             /** Revealed Bars */
             revealed_bars: components["schemas"]["OHLCBar"][];
             /** Feedback */
@@ -780,6 +792,17 @@ export interface components {
             /** Visible Bars */
             visible_bars: components["schemas"]["AnonymousBar"][];
             hints?: components["schemas"]["GameHints"] | null;
+            /**
+             * Is Proxy
+             * @description True when the round uses proxy data, such as metals futures.
+             * @default false
+             */
+            is_proxy: boolean;
+            /**
+             * Proxy Note
+             * @description Explanation of the proxy data; contains no dates.
+             */
+            proxy_note?: string | null;
             /** Disclaimer */
             disclaimer: string;
         };
@@ -1436,6 +1459,36 @@ export interface components {
             delay_note: string;
             /** As Of */
             as_of: string;
+            /**
+             * Change 24H
+             * @description Approximate daily change: latest daily close minus the previous daily close. Only with include=change; null if unavailable.
+             */
+            change_24h?: number | null;
+            /**
+             * Change Pct 24H
+             * @description change_24h as a percentage of the previous daily close (1.5 = 1.5%).
+             */
+            change_pct_24h?: number | null;
+            /**
+             * Sparkline
+             * @description Up to 30 recent daily closes, oldest first. Only with include=sparkline.
+             */
+            sparkline?: number[] | null;
+            /**
+             * Sparkline Interval
+             * @description '1d' when change or sparkline data is present; otherwise null.
+             */
+            sparkline_interval?: string | null;
+            /**
+             * Sparkline Source
+             * @description Provider of the daily series used for change and sparkline.
+             */
+            sparkline_source?: string | null;
+            /**
+             * Sparkline Is Proxy
+             * @description True when the daily series is a metals futures proxy.
+             */
+            sparkline_is_proxy?: boolean | null;
         };
         /** RecentGameRecord */
         RecentGameRecord: {
@@ -1588,8 +1641,10 @@ export interface operations {
         parameters: {
             query?: {
                 base?: string;
-                /** @description Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT */
+                /** @description Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT. ALL (case-insensitive) returns every instrument; omit for the default set. Use a six-letter pair such as USDALL for the Albanian lek only. */
                 symbols?: string | null;
+                /** @description Optional comma-separated extras: change, sparkline. Both use cached daily closes; omitted extras are null. */
+                include?: string | null;
             };
             header?: never;
             path?: never;
