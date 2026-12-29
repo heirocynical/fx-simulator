@@ -20,9 +20,7 @@ class DataMetadata(BaseModel):
         ..., description="Human-readable description of expected delay or proxy nature."
     )
     as_of: str = Field(..., description="ISO-8601 UTC timestamp of the underlying data.")
-    simulated: bool = Field(
-        False, description="True only when output is mathematically simulated."
-    )
+    simulated: bool = Field(False, description="True only when output is mathematically simulated.")
 
 
 # --- Meta ---
@@ -92,6 +90,28 @@ class RateQuote(BaseModel):
     delayed: bool
     delay_note: str
     as_of: str
+    change_24h: float | None = Field(
+        None,
+        description=(
+            "Approximate daily change: latest daily close minus the previous daily close. "
+            "Only with include=change; null if unavailable."
+        ),
+    )
+    change_pct_24h: float | None = Field(
+        None, description="change_24h as a percentage of the previous daily close (1.5 = 1.5%)."
+    )
+    sparkline: list[float] | None = Field(
+        None, description="Up to 30 recent daily closes, oldest first. Only with include=sparkline."
+    )
+    sparkline_interval: str | None = Field(
+        None, description="'1d' when change or sparkline data is present; otherwise null."
+    )
+    sparkline_source: str | None = Field(
+        None, description="Provider of the daily series used for change and sparkline."
+    )
+    sparkline_is_proxy: bool | None = Field(
+        None, description="True when the daily series is a metals futures proxy."
+    )
 
 
 class LatestRatesResponse(DataMetadata):

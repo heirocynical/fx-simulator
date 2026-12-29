@@ -12,6 +12,7 @@ from backend.providers.base import DiskCache, HistoryResult, ProviderError, utc_
 from backend.providers.frankfurter import FrankfurterProvider
 from backend.providers.gold_api import SUPPORTED_METALS, GoldAPIProvider
 from backend.providers.open_er import OpenERProvider
+from backend.providers.trends import TrendService
 from backend.providers.yfinance_provider import METAL_PROXIES, YFinanceProvider
 from backend.schemas import (
     Instrument,
@@ -94,6 +95,12 @@ class MarketDataService:
         self.open_er = OpenERProvider(self.cache)
         self.gold_api = GoldAPIProvider(self.cache)
         self.yfinance = YFinanceProvider(self.cache)
+        self.trends = TrendService(self.cache)
+
+    async def include_trends(
+        self, response: LatestRatesResponse, include: set[str]
+    ) -> LatestRatesResponse:
+        return await self.trends.enrich(response, include)
 
     async def get_instruments(
         self,

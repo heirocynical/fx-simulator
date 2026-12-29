@@ -115,10 +115,28 @@ async def get_latest_rates(
             "Use a six-letter pair such as USDALL for the Albanian lek only."
         ),
     ),
+    include: str | None = Query(
+        None,
+        description=(
+            "Optional comma-separated extras: change, sparkline. "
+            "Both use cached daily closes; omitted extras are null."
+        ),
+    ),
 ) -> LatestRatesResponse:
     sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    extras = {s.strip().lower() for s in (include or "").split(",") if s.strip()}
+    unknown = extras - {"change", "sparkline"}
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown include value(s): {', '.join(sorted(unknown))}. "
+            "Use 'change' and/or 'sparkline'.",
+        )
     try:
-        return await _market().get_latest_rates(base=base.upper(), symbols=sym_list)
+        result = await _market().get_latest_rates(base=base.upper(), symbols=sym_list)
+        if extras:
+            result = await _market().include_trends(result, extras)
+        return result
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
