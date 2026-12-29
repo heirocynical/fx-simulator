@@ -65,6 +65,56 @@ They are lazy to keep default requests fast. When requested, the backend fetches
 - `/api/game/round` never returns `visible_dates`, `cutoff_date`, or timestamps on individual bars. Its existing `as_of` field describes the dataset as a whole, not the selected window.
 - `backend/fixtures/game_round.json` is a direct FX example; `backend/fixtures/game_round_proxy.json` is a gold example with proxy disclosure.
 
+## Market news
+
+| Method | Path | Fixture | Purpose |
+|---|---|---|---|
+| `GET` | `/api/news` | `news.json` | Aggregated FX and metals headlines, newest first |
+| `GET` | `/api/news/calendar` | `news_calendar.json` | This week's economic calendar events, earliest first |
+| `GET` | `/api/news/sources` | `news_sources.json` | News provider status, attribution, and terms notes |
+
+`GET /api/news` query parameters, all optional:
+
+- `instrument`: a six-letter pair (`EURUSD`, `XAUUSD`) or a currency/metal code (`JPY`, `XAU`). A pair matches items tagged with the pair or either leg; a code matches items tagged with that currency or instrument.
+- `category`: `central_bank`, `inflation`, `jobs`, `growth`, `trade`, `geopolitics`, `commodities`, `risk_sentiment`, or `other`.
+- `impact`: `high`, `med`, or `low`.
+- `source`: provider id (`fed`, `ecb`, `boe`, `boj`, `snb`, `rba`, `boc`, `gdelt`, `finnhub`, `alphavantage`, `newsapi`) or source name, case-insensitive.
+- `since`: ISO-8601 date or datetime; keeps items published at or after that time.
+- `limit`: 1–200, default 50.
+- `q`: case-insensitive substring search in title and summary.
+- `refresh`: `true` bypasses fresh caches.
+
+Invalid `category`, `impact`, `since`, or `limit` returns HTTP 422.
+
+Each item in `items`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Stable 16-character hash of the normalized URL |
+| `title` | string | Headline |
+| `source` | string | Publisher, e.g. "Bank of England news" or a domain for GDELT |
+| `source_url` | string | Publisher homepage |
+| `url` | string | Link to the original item |
+| `published_at` | string | UTC ISO-8601 ending in `Z` |
+| `summary` | string or null | Feed description, HTML stripped, at most ~300 characters; null when the feed has none or it repeats the title |
+| `instruments` | string[] | Pairs and metals, e.g. `EURUSD`, `XAU`, `XAUUSD` |
+| `currencies` | string[] | Currency and metal codes, e.g. `USD`, `XAU` |
+| `category` | string | One of the categories above |
+| `impact` | string | `high`, `med`, or `low` |
+| `impact_reason` | string | Rule that set the impact |
+| `sentiment_hint` | object | `score` (-1 to 1), `label` (`positive`, `negative`, `neutral`), `heuristic: true` |
+| `provider` | string | Provider id that supplied the item |
+
+The response also has `count`, `total_matched` (before `limit`), `providers`, `sentiment_disclaimer`, `disclaimer`, and the usual `data_source`, `delayed`, `delay_note`, `as_of`. Each `providers` entry has `provider`, `status` (`ok`, `stale`, `error`, `timeout`, `disabled`), `items`, `cached`, `error`, and `fetched_at`. If some providers fail, the response is still HTTP 200 with partial results. If every enabled news provider fails and no stale data exists, it returns HTTP 502.
+
+Tagging is rule-based. Examples: Fed/FOMC/Powell → USD, ECB/Lagarde → EUR, BoJ/Ueda → JPY, gold/bullion → XAU, oil → CAD and NOK, iron ore → AUD. Central-bank feeds also carry their home currency. Impact is high for central-bank rate decisions, CPI, nonfarm payrolls, wars, and sanctions; medium for other central-bank communication and macro releases; otherwise low.
+
+`GET /api/news/calendar` accepts `currency` (one code or comma-separated codes) and `impact` (`high`, `med`, `low`, `holiday`). Each event has `id`, `time_utc`, `time_iso` (as published, with offset), `country`, `currency`, `title`, `impact`, `forecast`, `previous`, `actual`, and `source`. The weekly feed does not include `actual`, so it is usually null. `stale: true` means the cached calendar is being served because a refresh failed.
+
+Providers are fetched concurrently with a 15-second overall budget, a 6-second request timeout, and one retry with backoff on 5xx or network errors (429 responses are not retried). Successful news feeds are cached for 15 minutes, keyed providers for 30 minutes, and the calendar for 6 hours. Failures are cached for 5 minutes, and the last good result is kept for up to 7 days to serve as `stale`. Items are deduplicated by normalized URL (tracking parameters removed) and by near-duplicate titles.
+
+Optional keyed providers are enabled only when `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, or `NEWSAPI_KEY` is set; otherwise they are reported as `disabled` and never called. FXStreet and ForexLive/investingLive RSS are not used: FXStreet's terms prohibit redistribution without authorization, and investingLive's terms do not clearly allow aggregation.
+
 ## Important Engine Guarantees
 
 1. **No Lookahead:** Signals computed on bar `t` close are filled at bar `t+1` open.

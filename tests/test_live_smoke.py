@@ -23,3 +23,18 @@ def test_live_providers_smoke(tmp_path: Path) -> None:
     gold_hist = asyncio.run(svc.get_history("XAUUSD", interval="1d", limit=20))
     assert gold_hist.is_proxy is True
     assert len(gold_hist.bars) >= 10
+
+
+@pytest.mark.live
+def test_live_news_smoke(tmp_path: Path) -> None:
+    from backend.news.service import NewsService
+
+    svc = NewsService(DiskCache(tmp_path / "live_news_cache"))
+    news = asyncio.run(svc.get_news(limit=200))
+    assert news.items
+    assert news.items == sorted(news.items, key=lambda i: i.published_at, reverse=True)
+    ok = [p.provider for p in news.providers if p.status in ("ok", "stale")]
+    assert len(ok) >= 5
+
+    calendar = asyncio.run(svc.get_calendar())
+    assert calendar.events

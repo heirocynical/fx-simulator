@@ -1,0 +1,375 @@
+"""News provider definitions and parsers for RSS/RDF feeds, GDELT, calendars, and keyed APIs."""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from xml.etree import ElementTree
+
+from backend.news.classify import classify, sentiment_hint
+from backend.schemas import CalendarEvent, NewsItem
+
+USER_AGENT = "fx-simulator/0.1 (educational forex simulator; headlines and links only)"
+SUMMARY_LIMIT = 300
+GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_QUERY = (
+    '("central bank" OR "interest rates" OR "exchange rate" OR "foreign exchange" OR forex '
+    'OR "Federal Reserve" OR "European Central Bank" OR "Bank of Japan" OR "Bank of England" '
+    'OR inflation OR "gold price" OR bullion) sourcelang:english'
+)
+CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+
+TRACKING_PARAMS = re.compile(r"^(utm_|fbclid$|gclid$|mc_|ref$|cmpid$)")
+
+
+@dataclass(frozen=True)
+class FeedSpec:
+    provider: str
+    name: str
+    url: str
+    homepage: str
+    attribution: str
+    terms_note: str
+    currencies: tuple[str, ...] = ()
+    kind: str = "rss"
+    ttl_seconds: int = 900
+
+
+_CB_NOTE = "Public central-bank feed; headlines, short descriptions, and links only."
+
+RSS_FEEDS: list[FeedSpec] = [
+    FeedSpec(
+        "fed",
+        "Federal Reserve Board press releases",
+        "https://www.federalreserve.gov/feeds/press_all.xml",
+        "https://www.federalreserve.gov/",
+        "Source: Board of Governors of the Federal Reserve System",
+        "Board materials are generally public domain unless marked otherwise; cite the Board.",
+        ("USD",),
+    ),
+    FeedSpec(
+        "ecb",
+        "European Central Bank press",
+        "https://www.ecb.europa.eu/rss/press.html",
+        "https://www.ecb.europa.eu/",
+        "Source: European Central Bank",
+        "Free reuse with accurate reproduction and citation of the ECB. " + _CB_NOTE,
+        ("EUR",),
+    ),
+    FeedSpec(
+        "boe",
+        "Bank of England news",
+        "https://www.bankofengland.co.uk/rss/news",
+        "https://www.bankofengland.co.uk/",
+        "Source: Bank of England",
+        _CB_NOTE,
+        ("GBP",),
+    ),
+    FeedSpec(
+        "boj",
+        "Bank of Japan what's new",
+        "https://www.boj.or.jp/en/rss/whatsnew.xml",
+        "https://www.boj.or.jp/en/",
+        "Source: Bank of Japan",
+        _CB_NOTE,
+        ("JPY",),
+    ),
+    FeedSpec(
+        "snb",
+        "Swiss National Bank press releases",
+        "https://www.snb.ch/public/en/rss/pressrel",
+        "https://www.snb.ch/",
+        "Source: Swiss National Bank",
+        _CB_NOTE,
+        ("CHF",),
+    ),
+    FeedSpec(
+        "rba",
+        "Reserve Bank of Australia media releases",
+        "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
+        "https://www.rba.gov.au/",
+        "Source: Reserve Bank of Australia",
+        "Most RBA website material is CC BY 4.0; attribute the RBA. " + _CB_NOTE,
+        ("AUD",),
+    ),
+    FeedSpec(
+        "boc",
+        "Bank of Canada press releases",
+        "https://www.bankofcanada.ca/content_type/press-releases/feed/",
+        "https://www.bankofcanada.ca/",
+        "Source: Bank of Canada",
+        _CB_NOTE,
+        ("CAD",),
+    ),
+]
+
+
+def normalize_url(url: str) -> str:
+    parts = urlsplit(url.strip())
+    host = parts.netloc.lower()
+    path = re.sub(r"/{2,}", "/", parts.path).rstrip("/") or "/"
+    query = urlencode(
+        sorted(
+            (k, v)
+            for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if not TRACKING_PARAMS.match(k.lower())
+        )
+    )
+    return urlunsplit(("https", host, path, query, ""))
+
+
+def stable_id(url: str, title: str = "") -> str:
+    key = normalize_url(url) if url else f"title:{title.strip().lower()}"
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def clean_text(raw: str | None) -> str:
+    if not raw:
+        return ""
+    text = re.sub(r"(?is)<(script|style).*?</\1>", " ", raw)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def truncate(text: str, limit: int = SUMMARY_LIMIT) -> str | None:
+    if not text:
+        return None
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return cut + "…"
+
+
+def to_utc_iso(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def parse_datetime(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    value = raw.strip()
+    try:
+        return to_utc_iso(parsedate_to_datetime(value))
+    except (TypeError, ValueError, IndexError):
+        pass
+    try:
+        return to_utc_iso(datetime.fromisoformat(value.replace("Z", "+00:00")))
+    except ValueError:
+        return None
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _child_text(el: ElementTree.Element, name: str) -> str | None:
+    for child in el:
+        if _local(child.tag) == name and child.text:
+            return child.text
+    return None
+
+
+def make_item(
+    *,
+    title: str,
+    url: str,
+    published_at: str,
+    source: str,
+    source_url: str,
+    provider: str,
+    summary: str | None = None,
+    default_currencies: list[str] | None = None,
+) -> NewsItem:
+    title = clean_text(title)
+    summary = truncate(clean_text(summary))
+    if summary and summary.lower() == title.lower():
+        summary = None
+    tags = classify(f"{title}. {summary or ''}", default_currencies)
+    return NewsItem(
+        id=stable_id(url, title),
+        title=title,
+        source=source,
+        source_url=source_url,
+        url=url,
+        published_at=published_at,
+        summary=summary,
+        instruments=tags.instruments,
+        currencies=tags.currencies,
+        category=tags.category,  # type: ignore[arg-type]
+        impact=tags.impact,  # type: ignore[arg-type]
+        impact_reason=tags.impact_reason,
+        sentiment_hint=sentiment_hint(f"{title}. {summary or ''}"),
+        provider=provider,
+    )
+
+
+def parse_feed(xml_text: str, spec: FeedSpec) -> list[NewsItem]:
+    """Parse RSS 2.0 or RSS 1.0/RDF feeds, including dc:date."""
+    root = ElementTree.fromstring(xml_text.lstrip("\ufeff").encode("utf-8"))
+    items: list[NewsItem] = []
+    for el in root.iter():
+        if _local(el.tag) != "item":
+            continue
+        title = _child_text(el, "title") or ""
+        link = (_child_text(el, "link") or "").strip()
+        if not title.strip() or not link:
+            continue
+        published = parse_datetime(_child_text(el, "pubDate")) or parse_datetime(
+            _child_text(el, "date")
+        )
+        if not published:
+            continue
+        items.append(
+            make_item(
+                title=title,
+                url=link,
+                published_at=published,
+                source=spec.name,
+                source_url=spec.homepage,
+                provider=spec.provider,
+                summary=_child_text(el, "description"),
+                default_currencies=list(spec.currencies),
+            )
+        )
+    return items
+
+
+def parse_gdelt(data: Any) -> list[NewsItem]:
+    if not isinstance(data, dict) or not isinstance(data.get("articles"), list):
+        raise ValueError("Unexpected GDELT response")
+    items: list[NewsItem] = []
+    for art in data["articles"]:
+        url = str(art.get("url") or "").strip()
+        title = str(art.get("title") or "").strip()
+        seen = str(art.get("seendate") or "")
+        if not url or not title:
+            continue
+        try:
+            published = to_utc_iso(datetime.strptime(seen, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC))
+        except ValueError:
+            continue
+        domain = str(art.get("domain") or urlsplit(url).netloc)
+        items.append(
+            make_item(
+                title=title,
+                url=url,
+                published_at=published,
+                source=domain,
+                source_url=f"https://{domain}/",
+                provider="gdelt",
+            )
+        )
+    return items
+
+
+def _epoch(value: Any) -> str | None:
+    try:
+        return to_utc_iso(datetime.fromtimestamp(float(value), tz=UTC))
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+def parse_keyed(provider: str, data: Any) -> list[NewsItem]:
+    items: list[NewsItem] = []
+    if provider == "finnhub":
+        rows = data if isinstance(data, list) else []
+        for row in rows:
+            published = _epoch(row.get("datetime"))
+            if published and row.get("headline") and row.get("url"):
+                items.append(
+                    make_item(
+                        title=row["headline"],
+                        url=row["url"],
+                        published_at=published,
+                        source=str(row.get("source") or "Finnhub"),
+                        source_url="https://finnhub.io/",
+                        provider=provider,
+                        summary=row.get("summary"),
+                    )
+                )
+    elif provider == "alphavantage":
+        if isinstance(data, dict) and ("Note" in data or "Information" in data):
+            raise ValueError(str(data.get("Note") or data.get("Information"))[:160])
+        for row in (data or {}).get("feed", []):
+            try:
+                published = to_utc_iso(
+                    datetime.strptime(row["time_published"], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
+                )
+            except (KeyError, ValueError):
+                continue
+            if row.get("title") and row.get("url"):
+                items.append(
+                    make_item(
+                        title=row["title"],
+                        url=row["url"],
+                        published_at=published,
+                        source=str(row.get("source") or "Alpha Vantage"),
+                        source_url="https://www.alphavantage.co/",
+                        provider=provider,
+                        summary=row.get("summary"),
+                    )
+                )
+    elif provider == "newsapi":
+        if isinstance(data, dict) and data.get("status") != "ok":
+            raise ValueError(str(data.get("message") or "NewsAPI error")[:160])
+        for row in (data or {}).get("articles", []):
+            published = parse_datetime(row.get("publishedAt"))
+            title = row.get("title") or ""
+            if published and title and row.get("url") and title != "[Removed]":
+                items.append(
+                    make_item(
+                        title=title,
+                        url=row["url"],
+                        published_at=published,
+                        source=str((row.get("source") or {}).get("name") or "NewsAPI"),
+                        source_url="https://newsapi.org/",
+                        provider=provider,
+                        summary=row.get("description"),
+                    )
+                )
+    return items
+
+
+IMPACT_MAP = {"high": "high", "medium": "med", "low": "low", "holiday": "holiday"}
+
+
+def parse_calendar(data: Any) -> list[CalendarEvent]:
+    if not isinstance(data, list):
+        raise ValueError("Unexpected calendar response")
+    events: list[CalendarEvent] = []
+    for row in data:
+        raw = str(row.get("date") or "")
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            continue
+        if dt.tzinfo is None:
+            continue
+        currency = str(row.get("country") or "").upper()
+        title = clean_text(str(row.get("title") or ""))
+        impact = IMPACT_MAP.get(str(row.get("impact") or "").lower(), "low")
+        events.append(
+            CalendarEvent(
+                id=hashlib.sha256(f"{raw}|{currency}|{title}".encode()).hexdigest()[:16],
+                time_utc=to_utc_iso(dt),
+                time_iso=raw,
+                country=currency,
+                currency=currency,
+                title=title,
+                impact=impact,  # type: ignore[arg-type]
+                forecast=(row.get("forecast") or None),
+                previous=(row.get("previous") or None),
+                actual=(row.get("actual") or None),
+            )
+        )
+    events.sort(key=lambda e: e.time_utc)
+    return events
