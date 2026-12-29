@@ -14,7 +14,7 @@ import {
 import { apiClient } from "../api/client";
 import { DISCLAIMER_TEXT } from "../api/mockAdapter";
 import type { MetaResponse } from "../api/types";
-import { useTheme } from "../lib/theme";
+import { useTheme } from "../lib/themeContext";
 import { DisclaimerBanner } from "./ui/ProvenanceBar";
 
 const NAV_ITEMS = [

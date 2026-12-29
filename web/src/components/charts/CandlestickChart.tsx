@@ -9,7 +9,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { OhlcCandle } from "../../api/types";
-import { useTheme } from "../../lib/theme";
+import { useTheme } from "../../lib/themeContext";
 
 export interface PriceLevelLine {
   price: number;
