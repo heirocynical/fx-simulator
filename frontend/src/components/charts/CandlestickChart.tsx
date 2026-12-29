@@ -101,6 +101,8 @@ export function CandlestickChart({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [draft, setDraft] = useState<DrawingItem | null>(null);
+  const draftRef = useRef<DrawingItem | null>(null);
+  const updateDraft = (next: DrawingItem | null) => { draftRef.current = next; setDraft(next); };
   const dragRef = useRef<DragState | null>(null);
   const [viewportTick, setViewportTick] = useState(0);
   const [svgSize, setSvgSize] = useState({ width: 640, height });
@@ -113,7 +115,7 @@ export function CandlestickChart({
     const loaded = loadDrawings(storageKey);
     setUndoState({ past: [], present: loaded });
     setSelectedId(null);
-    setDraft(null);
+    updateDraft(null);
     setConfirmClear(false);
   }, [storageKey]);
 
@@ -157,7 +159,7 @@ export function CandlestickChart({
         handleDeleteSelected();
       } else if (e.key === "Escape") {
         setTool("select");
-        setDraft(null);
+        updateDraft(null);
         setSelectedId(null);
       }
     };
@@ -221,14 +223,24 @@ export function CandlestickChart({
     seriesRef.current = series;
     setSvgSize({ width: el.clientWidth || 640, height });
 
-    const onRangeChange = () => setViewportTick((t) => t + 1);
+    let disposed = false;
+    let lastWidth = el.clientWidth || 640;
+    const onRangeChange = () => {
+      if (!disposed) setViewportTick((t) => t + 1);
+    };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
 
     const ro = new ResizeObserver((entries) => {
+      if (disposed) return;
       for (const entry of entries) {
         const w = Math.floor(entry.contentRect.width);
-        if (w > 0) {
-          chart.applyOptions({ width: w });
+        if (w > 0 && w !== lastWidth) {
+          lastWidth = w;
+          try {
+            chart.applyOptions({ width: w });
+          } catch {
+            return;
+          }
           setSvgSize({ width: w, height });
           setViewportTick((t) => t + 1);
         }
@@ -237,19 +249,31 @@ export function CandlestickChart({
     ro.observe(el);
 
     return () => {
-      chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
+      disposed = true;
       ro.disconnect();
-      chart.remove();
+      try {
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
+      } catch {
+        // ignore if already disposed
+      }
+      window.requestAnimationFrame(() => {
+        try {
+          chart.remove();
+        } catch {
+          // ignore if already disposed
+        }
+      });
       chartRef.current = null;
       seriesRef.current = null;
     };
-  }, [theme, height, decimals, rightOffsetBars]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, height]);
 
   // Populate candle data & price lines
   useEffect(() => {
     const series = seriesRef.current;
     const chart = chartRef.current;
-    if (!series || !chart) return;
+    if (!series || !chart || candles.length === 0) return;
 
     const formatted = candles.map((c) => ({
       time: c.time as UTCTimestamp,
@@ -259,24 +283,32 @@ export function CandlestickChart({
       close: c.close,
     }));
 
-    series.setData(formatted);
-
-    const created = priceLines.map((pl) =>
-      series.createPriceLine({
-        price: pl.price,
-        color: pl.color,
-        lineWidth: 2,
-        lineStyle: pl.dashed ? LineStyle.Dashed : LineStyle.Solid,
-        axisLabelVisible: true,
-        title: pl.title,
-      })
-    );
-
-    chart.timeScale().fitContent();
-    if (rightOffsetBars > 0) {
+    let created: ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[] = [];
+    try {
+      series.applyOptions({
+        priceFormat: {
+          type: "price",
+          precision: decimals,
+          minMove: Number((1 / 10 ** decimals).toFixed(decimals)),
+        },
+      });
+      series.setData(formatted);
+      created = priceLines.map((pl) =>
+        series.createPriceLine({
+          price: pl.price,
+          color: pl.color,
+          lineWidth: 2,
+          lineStyle: pl.dashed ? LineStyle.Dashed : LineStyle.Solid,
+          axisLabelVisible: true,
+          title: pl.title,
+        })
+      );
+      chart.timeScale().fitContent();
       chart.timeScale().applyOptions({ rightOffset: rightOffsetBars });
+      setViewportTick((t) => t + 1);
+    } catch {
+      // ignore if chart was disposed during route transition
     }
-    setViewportTick((t) => t + 1);
 
     return () => {
       for (const line of created) {
@@ -287,7 +319,7 @@ export function CandlestickChart({
         }
       }
     };
-  }, [candles, priceLines, theme, rightOffsetBars]);
+  }, [candles, priceLines, theme, decimals, rightOffsetBars]);
 
   // Coordinate converters (anchored to logical barIndex + price!)
   const toPixel = useCallback(
@@ -296,10 +328,14 @@ export function CandlestickChart({
       const chart = chartRef.current;
       const series = seriesRef.current;
       if (!chart || !series) return null;
-      const x = chart.timeScale().logicalToCoordinate(anchor.barIndex as Logical);
-      const y = series.priceToCoordinate(anchor.price);
-      if (x === null || y === null) return null;
-      return { x, y };
+      try {
+        const x = chart.timeScale().logicalToCoordinate(anchor.barIndex as Logical);
+        const y = series.priceToCoordinate(anchor.price);
+        if (x === null || y === null) return null;
+        return { x, y };
+      } catch {
+        return null;
+      }
     },
     [viewportTick]
   );
@@ -308,10 +344,14 @@ export function CandlestickChart({
     const chart = chartRef.current;
     const series = seriesRef.current;
     if (!chart || !series) return null;
-    const logical = chart.timeScale().coordinateToLogical(x);
-    const price = series.coordinateToPrice(y);
-    if (logical === null || price === null || !Number.isFinite(price)) return null;
-    return { barIndex: Number(logical), price: Number(price) };
+    try {
+      const logical = chart.timeScale().coordinateToLogical(x);
+      const price = series.coordinateToPrice(y);
+      if (logical === null || price === null || !Number.isFinite(price)) return null;
+      return { barIndex: Number(logical), price: Number(price) };
+    } catch {
+      return null;
+    }
   }, []);
 
   const getLocalPoint = (e: React.PointerEvent<SVGSVGElement>): PixelPoint => {
@@ -325,7 +365,7 @@ export function CandlestickChart({
     const anchor = toAnchor(pt.x, pt.y);
     if (!anchor) return;
 
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore synthetic touch */ }
 
     if (tool === "select") {
       // Check handles of selected drawing first
@@ -390,7 +430,7 @@ export function CandlestickChart({
         color,
         anchors: [anchor, anchor],
       };
-      setDraft(newDraft);
+      updateDraft(newDraft);
       dragRef.current = {
         mode: "create",
         drawingId: id,
@@ -409,7 +449,7 @@ export function CandlestickChart({
       color,
       anchors: [anchor, anchor],
     };
-    setDraft(newDraft);
+    updateDraft(newDraft);
     dragRef.current = {
       mode: "create",
       drawingId: id,
@@ -427,23 +467,21 @@ export function CandlestickChart({
     if (!anchor) return;
 
     if (drag.mode === "create") {
-      setDraft((prev) => {
-        if (!prev) return null;
-        if (prev.type === "path") {
-          const last = prev.anchors[prev.anchors.length - 1];
-          // Sample polyline points cleanly as pointer moves
-          if (Math.abs(anchor.barIndex - last.barIndex) >= 0.45 || prev.anchors.length === 2) {
-            const nextAnchors =
-              prev.anchors.length === 2 &&
-              prev.anchors[0].barIndex === prev.anchors[1].barIndex
-                ? [prev.anchors[0], anchor]
-                : [...prev.anchors, anchor];
-            return { ...prev, anchors: nextAnchors };
-          }
-          return prev;
+      const prev = draftRef.current;
+      if (!prev) return;
+      if (prev.type === "path") {
+        const last = prev.anchors[prev.anchors.length - 1];
+        if (Math.abs(anchor.barIndex - last.barIndex) >= 0.35 || prev.anchors.length === 2) {
+          const nextAnchors =
+            prev.anchors.length === 2 &&
+            prev.anchors[0].barIndex === prev.anchors[1].barIndex
+              ? [prev.anchors[0], anchor]
+              : [...prev.anchors, anchor];
+          updateDraft({ ...prev, anchors: nextAnchors });
         }
-        return { ...prev, anchors: [prev.anchors[0], anchor] };
-      });
+      } else {
+        updateDraft({ ...prev, anchors: [prev.anchors[0], anchor] });
+      }
       return;
     }
 
@@ -451,7 +489,7 @@ export function CandlestickChart({
       const dBar = anchor.barIndex - drag.startBar;
       const dPrice = anchor.price - drag.startPrice;
       const moved = translateDrawing(drag.original, dBar, dPrice);
-      setDraft(moved);
+      updateDraft(moved);
       return;
     }
 
@@ -459,7 +497,7 @@ export function CandlestickChart({
       const nextAnchors = drag.original.anchors.map((a, idx) =>
         idx === drag.handleIndex ? anchor : a
       );
-      setDraft({ ...drag.original, anchors: nextAnchors });
+      updateDraft({ ...drag.original, anchors: nextAnchors });
     }
   };
 
@@ -468,23 +506,22 @@ export function CandlestickChart({
     if (!drag) return;
     dragRef.current = null;
 
-    if (!draft) return;
+    const currentDraft = draftRef.current;
+    if (!currentDraft) return;
 
     if (drag.mode === "create") {
-      // Replace any previous predicted path if drawing a new predicted path
       const baseList =
-        draft.type === "path" ? drawings.filter((d) => d.type !== "path") : drawings;
-      commitDrawings([...baseList, draft]);
-      setSelectedId(draft.id);
-      setDraft(null);
+        currentDraft.type === "path" ? drawings.filter((d) => d.type !== "path") : drawings;
+      commitDrawings([...baseList, currentDraft]);
+      setSelectedId(currentDraft.id);
+      updateDraft(null);
       setTool("select");
       return;
     }
 
-    // Commit move or handle resize
-    const updated = drawings.map((d) => (d.id === draft.id ? draft : d));
+    const updated = drawings.map((d) => (d.id === currentDraft.id ? currentDraft : d));
     commitDrawings(updated);
-    setDraft(null);
+    updateDraft(null);
   };
 
   const renderedItems = draft
@@ -667,12 +704,20 @@ export function CandlestickChart({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="absolute inset-0 h-full w-full touch-none"
+            className="absolute inset-0 z-10 h-full w-full touch-none"
             style={{
               pointerEvents: overlayInteractive ? "auto" : "none",
               cursor: tool === "select" ? "default" : "crosshair",
             }}
           >
+            <rect
+              x={0}
+              y={0}
+              width={svgSize.width}
+              height={svgSize.height}
+              fill="transparent"
+              pointerEvents={overlayInteractive ? "all" : "none"}
+            />
             {renderedItems.map((item) => {
               const pts = item.anchors.map(toPixel);
               if (pts.some((p) => p === null)) return null;

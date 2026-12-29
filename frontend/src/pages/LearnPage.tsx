@@ -209,6 +209,7 @@ export default function LearnPage() {
                 <Markdown
                   remarkPlugins={[remarkGfm]}
                   components={{
+                    h1: () => null,
                     h2: ({ children }) => <h2 id={slugifyHeading(children)}>{children}</h2>,
                     h3: ({ children }) => <h3 id={slugifyHeading(children)}>{children}</h3>,
                     table: ({ children }) => (

@@ -165,7 +165,7 @@ export default function RatesBoardPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search EUR, JPY, Gold, XAU, MXN..."
-              className="fx-input pl-9"
+              className="fx-input" style={{ paddingLeft: "2.25rem" }}
             />
           </div>
 

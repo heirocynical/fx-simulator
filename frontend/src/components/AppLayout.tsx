@@ -127,16 +127,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
               )}
             </button>
 
-            <button
+            <span className="lg:hidden"><button
               type="button"
-              className="fx-btn px-2.5 py-1.5 lg:hidden"
+              className="fx-btn px-2.5 py-1.5"
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-controls="mobile-nav"
               aria-label="Toggle navigation menu"
             >
               {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
-            </button>
+            </button></span>
           </div>
         </div>
 
