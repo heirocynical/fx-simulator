@@ -293,6 +293,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get News */
+        get: operations["get_news_api_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get News Calendar */
+        get: operations["get_news_calendar_api_news_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get News Sources */
+        get: operations["get_news_sources_api_news_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -490,6 +541,73 @@ export interface components {
             correct: number;
             /** Accuracy Pct */
             accuracy_pct: number;
+        };
+        /** CalendarEvent */
+        CalendarEvent: {
+            /** Id */
+            id: string;
+            /**
+             * Time Utc
+             * @description Event time converted to UTC, ISO-8601 with Z.
+             */
+            time_utc: string;
+            /**
+             * Time Iso
+             * @description Event time as published, ISO-8601 with its offset.
+             */
+            time_iso: string;
+            /**
+             * Country
+             * @description Country code as published by the calendar.
+             */
+            country: string;
+            /** Currency */
+            currency: string;
+            /** Title */
+            title: string;
+            /**
+             * Impact
+             * @enum {string}
+             */
+            impact: "high" | "med" | "low" | "holiday";
+            /** Forecast */
+            forecast?: string | null;
+            /** Previous */
+            previous?: string | null;
+            /** Actual */
+            actual?: string | null;
+            /**
+             * Source
+             * @default ForexFactory
+             */
+            source: string;
+        };
+        /** CalendarResponse */
+        CalendarResponse: {
+            /** Data Source */
+            data_source: string;
+            /**
+             * Delayed
+             * @default true
+             */
+            delayed: boolean;
+            /** Delay Note */
+            delay_note: string;
+            /** As Of */
+            as_of: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** Count */
+            count: number;
+            /** Events */
+            events: components["schemas"]["CalendarEvent"][];
+            /** Providers */
+            providers: components["schemas"]["NewsProviderStatus"][];
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** CalibrationBucket */
         CalibrationBucket: {
@@ -1207,6 +1325,166 @@ export interface components {
             /** Disclaimer */
             disclaimer: string;
         };
+        /** NewsItem */
+        NewsItem: {
+            /**
+             * Id
+             * @description Stable hash of the normalized URL.
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Source
+             * @description Publisher name, e.g. 'Federal Reserve' or a domain.
+             */
+            source: string;
+            /**
+             * Source Url
+             * @description Publisher homepage.
+             */
+            source_url: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * @description Publication time in UTC, ISO-8601 with Z.
+             */
+            published_at: string;
+            /**
+             * Summary
+             * @description Short excerpt from the feed description, at most ~300 characters.
+             */
+            summary?: string | null;
+            /** Instruments */
+            instruments?: string[];
+            /** Currencies */
+            currencies?: string[];
+            /**
+             * Category
+             * @default other
+             * @enum {string}
+             */
+            category: "central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "other";
+            /**
+             * Impact
+             * @default low
+             * @enum {string}
+             */
+            impact: "high" | "med" | "low";
+            /**
+             * Impact Reason
+             * @description Rule that determined the impact label.
+             */
+            impact_reason: string;
+            sentiment_hint: components["schemas"]["SentimentHint"];
+            /**
+             * Provider
+             * @description Provider that supplied the item, e.g. 'fed', 'gdelt'.
+             */
+            provider: string;
+        };
+        /** NewsProviderStatus */
+        NewsProviderStatus: {
+            /** Provider */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "stale" | "error" | "disabled" | "timeout";
+            /**
+             * Items
+             * @default 0
+             */
+            items: number;
+            /**
+             * Cached
+             * @default false
+             */
+            cached: boolean;
+            /** Error */
+            error?: string | null;
+            /** Fetched At */
+            fetched_at?: string | null;
+        };
+        /** NewsResponse */
+        NewsResponse: {
+            /** Data Source */
+            data_source: string;
+            /**
+             * Delayed
+             * @default true
+             */
+            delayed: boolean;
+            /** Delay Note */
+            delay_note: string;
+            /** As Of */
+            as_of: string;
+            /** Count */
+            count: number;
+            /** Total Matched */
+            total_matched: number;
+            /** Items */
+            items: components["schemas"]["NewsItem"][];
+            /** Providers */
+            providers: components["schemas"]["NewsProviderStatus"][];
+            /** Sentiment Disclaimer */
+            sentiment_disclaimer: string;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /** NewsSourceInfo */
+        NewsSourceInfo: {
+            /** Provider */
+            provider: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "api" | "rss" | "calendar";
+            /** Homepage */
+            homepage: string;
+            /** Feed Url */
+            feed_url: string;
+            /** Attribution */
+            attribution: string;
+            /** Terms Note */
+            terms_note: string;
+            /**
+             * Requires Key
+             * @default false
+             */
+            requires_key: boolean;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Ttl Seconds */
+            ttl_seconds: number;
+            /**
+             * Status
+             * @default unknown
+             * @enum {string}
+             */
+            status: "ok" | "stale" | "error" | "disabled" | "timeout" | "unknown";
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Items */
+            items?: number | null;
+        };
+        /** NewsSourcesResponse */
+        NewsSourcesResponse: {
+            /** Sources */
+            sources: components["schemas"]["NewsSourceInfo"][];
+            /** Disclaimer */
+            disclaimer: string;
+        };
         /** OHLCBar */
         OHLCBar: {
             /**
@@ -1508,6 +1786,25 @@ export interface components {
             score: number;
             /** Played At */
             played_at: string;
+        };
+        /** SentimentHint */
+        SentimentHint: {
+            /**
+             * Score
+             * @description Lexicon score from -1 to 1.
+             */
+            score: number;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "positive" | "negative" | "neutral";
+            /**
+             * Heuristic
+             * @description Always true: a keyword heuristic, not a model.
+             * @default true
+             */
+            heuristic: boolean;
         };
         /** TradeRecord */
         TradeRecord: {
@@ -2083,6 +2380,103 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_news_api_news_get: {
+        parameters: {
+            query?: {
+                /** @description Pair such as EURUSD or XAUUSD, or a currency such as JPY. */
+                instrument?: string | null;
+                category?: ("central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "other") | null;
+                impact?: ("high" | "med" | "low") | null;
+                /** @description Provider id (e.g. fed, gdelt) or source name. */
+                source?: string | null;
+                /** @description ISO-8601 date or datetime; keep newer items. */
+                since?: string | null;
+                limit?: number;
+                /** @description Case-insensitive text search in title and summary. */
+                q?: string | null;
+                /** @description Bypass fresh caches (still subject to provider limits). */
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_calendar_api_news_calendar_get: {
+        parameters: {
+            query?: {
+                /** @description Currency code or comma-separated codes. */
+                currency?: string | null;
+                impact?: string | null;
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_sources_api_news_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSourcesResponse"];
                 };
             };
         };
