@@ -37,7 +37,6 @@ export type BreakdownStat = components["schemas"]["BreakdownStat"];
 export type CalibrationBucket = components["schemas"]["CalibrationBucket"];
 export type RecentGameRecord = components["schemas"]["RecentGameRecord"];
 
-// Treat category as optional on DocSummary / DocDetailResponse so UI works before & after Artemis's docs nav commit
 export type DocSummary = components["schemas"]["DocSummary"] & {
   category?: string;
 };
@@ -50,6 +49,7 @@ export type DocDetailResponse = components["schemas"]["DocDetailResponse"] & {
 
 export type EvidenceItem = "trend" | "support_resistance" | "patterns" | "indicators";
 export type Timeframe = "1d" | "1h" | "15m" | "5m";
+export type RatesIncludeField = "change" | "sparkline";
 
 export interface ProvenanceMeta {
   data_source: string;
@@ -76,7 +76,11 @@ export interface FxApiClient {
   getMeta(): Promise<MetaResponse>;
   getInstruments(): Promise<InstrumentsResponse>;
   getProvidersStatus(): Promise<ProvidersStatusResponse>;
-  getLatestRates(params?: { base?: string; symbols?: string[] }): Promise<LatestRatesResponse>;
+  getLatestRates(params?: {
+    base?: string;
+    symbols?: string[] | "ALL";
+    include?: RatesIncludeField[];
+  }): Promise<LatestRatesResponse>;
   getHistory(params: {
     pair: string;
     interval: Timeframe;

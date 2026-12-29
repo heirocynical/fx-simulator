@@ -32,6 +32,7 @@ import type {
   PaperOpenRequest,
   PaperPortfolioResponse,
   ProvidersStatusResponse,
+  RatesIncludeField,
   Timeframe,
 } from "./types";
 
@@ -58,9 +59,13 @@ export class MockFxApiClient implements FxApiClient {
     return structuredClone(providersFixture as unknown as ProvidersStatusResponse);
   }
 
-  async getLatestRates(params?: { base?: string; symbols?: string[] }): Promise<LatestRatesResponse> {
+  async getLatestRates(params?: {
+    base?: string;
+    symbols?: string[] | "ALL";
+    include?: RatesIncludeField[];
+  }): Promise<LatestRatesResponse> {
     const baseRes = structuredClone(ratesFixture as unknown as LatestRatesResponse);
-    if (params?.symbols && params.symbols.length > 0) {
+    if (params?.symbols && params.symbols !== "ALL" && params.symbols.length > 0) {
       const set = new Set(params.symbols.map((s) => s.toUpperCase()));
       baseRes.quotes = baseRes.quotes.filter((q) => set.has(q.quote.toUpperCase()) || set.has(q.pair.toUpperCase()));
     }

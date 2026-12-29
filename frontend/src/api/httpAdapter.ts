@@ -18,6 +18,7 @@ import type {
   PaperOpenRequest,
   PaperPortfolioResponse,
   ProvidersStatusResponse,
+  RatesIncludeField,
   Timeframe,
 } from "./types";
 
@@ -42,7 +43,9 @@ export class HttpFxApiClient implements FxApiClient {
       let detail = res.statusText;
       try {
         const body = (await res.json()) as { detail?: string };
-        if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        if (body?.detail) {
+          detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+        }
       } catch {
         // ignore parse error
       }
@@ -63,11 +66,20 @@ export class HttpFxApiClient implements FxApiClient {
     return this.request("/providers/status");
   }
 
-  getLatestRates(params?: { base?: string; symbols?: string[] }): Promise<LatestRatesResponse> {
+  getLatestRates(params?: {
+    base?: string;
+    symbols?: string[] | "ALL";
+    include?: RatesIncludeField[];
+  }): Promise<LatestRatesResponse> {
     const qs = new URLSearchParams();
     qs.set("base", params?.base ?? "USD");
-    if (params?.symbols && params.symbols.length > 0) {
+    if (params?.symbols === "ALL") {
+      qs.set("symbols", "ALL");
+    } else if (params?.symbols && params.symbols.length > 0) {
       qs.set("symbols", params.symbols.join(","));
+    }
+    if (params?.include && params.include.length > 0) {
+      qs.set("include", params.include.join(","));
     }
     return this.request("/rates/latest?" + qs.toString());
   }
