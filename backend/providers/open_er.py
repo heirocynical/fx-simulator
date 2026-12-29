@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -49,7 +49,7 @@ class OpenERProvider:
         ts_unix = data.get("time_last_update_unix")
         if isinstance(ts_unix, (int, float)):
             as_of = (
-                datetime.fromtimestamp(ts_unix, tz=timezone.utc)
+                datetime.fromtimestamp(ts_unix, tz=UTC)
                 .replace(microsecond=0)
                 .isoformat()
                 .replace("+00:00", "Z")

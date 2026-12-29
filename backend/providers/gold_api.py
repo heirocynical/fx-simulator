@@ -21,7 +21,9 @@ SUPPORTED_METALS = ("XAU", "XAG", "XPT")
 class GoldAPIProvider:
     name = "gold_api"
     url = f"{GOLD_API_BASE}/XAU"
-    delay_note = "Near-real-time spot precious metals quote via api.gold-api.com (few seconds delay)."
+    delay_note = (
+        "Near-real-time spot precious metals quote via api.gold-api.com (few seconds delay)."
+    )
     supports = ["latest_metals"]
 
     def __init__(self, cache: DiskCache | None = None) -> None:

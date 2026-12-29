@@ -238,7 +238,8 @@ class PaperTradingStore:
                 (account_id,),
             ).fetchall()
             closed_rows = conn.execute(
-                "SELECT * FROM closed_trades WHERE account_id = ? ORDER BY closed_at DESC LIMIT 100",
+                "SELECT * FROM closed_trades WHERE account_id = ? "
+                "ORDER BY closed_at DESC LIMIT 100",
                 (account_id,),
             ).fetchall()
 

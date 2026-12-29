@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -45,7 +45,7 @@ def _flatten_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 def _download_sync(ticker: str, start: str, end: str, interval: str) -> pd.DataFrame:
     # yfinance end date is exclusive for daily data; add 1 day when daily
-    end_dt = datetime.strptime(end, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    end_dt = datetime.strptime(end, "%Y-%m-%d").replace(tzinfo=UTC)
     if interval == "1d":
         end_param = (end_dt + timedelta(days=1)).strftime("%Y-%m-%d")
     else:
@@ -84,7 +84,7 @@ class YFinanceProvider:
         clean = pair.upper().replace("/", "")
         ticker, is_proxy, proxy_note = resolve_yf_symbol(clean)
 
-        now_utc = datetime.now(timezone.utc)
+        now_utc = datetime.now(UTC)
         end_str = end or now_utc.strftime("%Y-%m-%d")
         if start is None:
             default_days = 365 if interval == "1d" else min(30, INTRADAY_MAX_DAYS.get(interval, 30))
@@ -111,7 +111,8 @@ class YFinanceProvider:
 
         if df is None or df.empty:
             raise ProviderError(
-                self.name, f"No OHLC data returned for {ticker} ({interval}, {start_str}..{end_str})"
+                self.name,
+                f"No OHLC data returned for {ticker} ({interval}, {start_str}..{end_str})",
             )
 
         df = _flatten_columns(df).dropna(subset=["Open", "High", "Low", "Close"])
@@ -160,7 +161,7 @@ class YFinanceProvider:
     async def ping(self) -> tuple[bool, float, str | None]:
         t0 = time.perf_counter()
         try:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             start = (now - timedelta(days=5)).strftime("%Y-%m-%d")
             end = now.strftime("%Y-%m-%d")
             df = await asyncio.to_thread(_download_sync, "EURUSD=X", start, end, "1d")

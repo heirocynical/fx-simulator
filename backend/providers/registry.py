@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -30,7 +30,9 @@ METAL_NAMES = {
 }
 METAL_PIPS = {"XAU": 0.01, "XAG": 0.001, "XPT": 0.01}
 
-DEFAULT_LATEST_SYMBOLS = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "MXN", "XAU", "XAG", "XPT"]
+DEFAULT_LATEST_SYMBOLS = [
+    "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "MXN", "XAU", "XAG", "XPT",
+]
 
 FALLBACK_CURRENCY_NAMES: dict[str, str] = {
     "EUR": "Euro",
@@ -271,7 +273,9 @@ class MarketDataService:
                         continue
 
         if not quotes:
-            raise ProviderError("registry", f"No quotes available for base={base}, symbols={requested}")
+            raise ProviderError(
+                "registry", f"No quotes available for base={base}, symbols={requested}"
+            )
 
         return LatestRatesResponse(
             data_source="+".join(sources_used) if sources_used else "unknown",
@@ -326,7 +330,7 @@ class MarketDataService:
         client: httpx.AsyncClient | None = None,
     ) -> HistoryResult:
         clean, base, quote = normalize_pair(pair)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         end_str = end or now.strftime("%Y-%m-%d")
         if start is None:
             days = 365 if interval == "1d" else 30
@@ -334,7 +338,7 @@ class MarketDataService:
         else:
             start_str = start
 
-        # Primary for OHLC bars: yfinance (gives real Open/High/Low/Close + intraday + metals proxies)
+        # Primary for OHLC bars: yfinance (OHLC + intraday + metals futures proxies)
         # Fallback for daily fiat: Frankfurter (ECB daily reference close)
         try:
             result = await self.yfinance.get_history(
