@@ -628,6 +628,7 @@ class CalendarEvent(BaseModel):
 
 
 class CalendarResponse(BaseModel):
+    range: Literal["this_week", "next_week", "both"] = "this_week"
     data_source: str
     delayed: bool = True
     delay_note: str

@@ -14,6 +14,7 @@ from backend.main import app
 from backend.news import service as news_service
 from backend.news.classify import classify, sentiment_hint
 from backend.news.providers import (
+    CALENDAR_NEXT_URL,
     CALENDAR_URL,
     GDELT_LASTUPDATE,
     GDELT_URL,
@@ -156,6 +157,7 @@ def mock_all(router: respx.MockRouter, failing: set[str] | None = None) -> None:
         gdelt.respond(429, text="Please limit requests")
     else:
         gdelt.respond(200, json=GDELT)
+    router.get(CALENDAR_NEXT_URL).respond(404, text="Not Found")
     cal = router.get(CALENDAR_URL)
     if "forexfactory" in failing:
         cal.respond(429, text="Too many requests")

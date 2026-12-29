@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -398,11 +399,20 @@ async def get_news(
 @app.get("/api/news/calendar", response_model=CalendarResponse, tags=["news"])
 async def get_news_calendar(
     currency: str | None = Query(None, description="Currency code or comma-separated codes."),
-    impact: str | None = Query(None, pattern="^(high|med|low|holiday)$"),
+    impact: str | None = Query(
+        None,
+        pattern="^(high|med|low|holiday)(,(high|med|low|holiday))*$",
+        description="Impact level or comma-separated levels, e.g. high,med.",
+    ),
     refresh: bool = Query(False),
+    range_: Literal["this_week", "next_week", "both"] = Query(
+        "both", alias="range", description="Calendar week: this_week, next_week, or both."
+    ),
 ) -> CalendarResponse:
     try:
-        return await _news().get_calendar(currency=currency, impact=impact, refresh=refresh)
+        return await _news().get_calendar(
+            currency=currency, impact=impact, refresh=refresh, range_=range_
+        )
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

@@ -27,6 +27,7 @@ GDELT_QUERY = (
 )
 GDELT_LASTUPDATE = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
 CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+CALENDAR_NEXT_URL = "https://nfs.faireconomy.media/ff_calendar_nextweek.json"
 
 TRACKING_PARAMS = re.compile(r"^(utm_|fbclid$|gclid$|mc_|ref$|cmpid$)")
 
@@ -513,6 +514,13 @@ def parse_keyed(provider: str, data: Any) -> list[NewsItem]:
 IMPACT_MAP = {"high": "high", "medium": "med", "low": "low", "holiday": "holiday"}
 
 
+def _calendar_value(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = clean_text(str(value))
+    return text or None
+
+
 def parse_calendar(data: Any) -> list[CalendarEvent]:
     if not isinstance(data, list):
         raise ValueError("Unexpected calendar response")
@@ -537,9 +545,9 @@ def parse_calendar(data: Any) -> list[CalendarEvent]:
                 currency=currency,
                 title=title,
                 impact=impact,  # type: ignore[arg-type]
-                forecast=(row.get("forecast") or None),
-                previous=(row.get("previous") or None),
-                actual=(row.get("actual") or None),
+                forecast=_calendar_value(row.get("forecast")),
+                previous=_calendar_value(row.get("previous")),
+                actual=_calendar_value(row.get("actual")),
             )
         )
     events.sort(key=lambda e: e.time_utc)

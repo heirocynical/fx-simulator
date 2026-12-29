@@ -17,6 +17,7 @@ import httpx
 from backend.config import DISCLAIMER
 from backend.news.classify import KNOWN_CURRENCIES, SENTIMENT_DISCLAIMER
 from backend.news.providers import (
+    CALENDAR_NEXT_URL,
     CALENDAR_URL,
     CENTRAL_BANK_PROVIDERS,
     EXCLUDED_FEEDS,
@@ -243,8 +244,9 @@ class NewsService:
                 data = await fetch(client)
             except Exception as exc:  # provider failure: fall back to stale data
                 error = _redact(str(exc))[:200]
+                failure_ttl = 3600 if provider == "forexfactory_nextweek" else FAILURE_TTL
                 self.cache.set(
-                    "news", f"{provider}:fresh", {"error": error, "data": None}, FAILURE_TTL
+                    "news", f"{provider}:fresh", {"error": error, "data": None}, failure_ttl
                 )
                 stale = self.cache.get("news", f"{provider}:stale")
                 if stale is not None:
@@ -447,9 +449,9 @@ class NewsService:
 
         return fetch
 
-    def _calendar_fetch(self) -> Any:
+    def _calendar_fetch(self, url: str = CALENDAR_URL, provider: str = "forexfactory") -> Any:
         async def fetch(client: httpx.AsyncClient) -> list[dict[str, Any]]:
-            resp = await self._get(client, "forexfactory", CALENDAR_URL)
+            resp = await self._get(client, provider, url)
             return [e.model_dump() for e in parse_calendar(resp.json())]
 
         return fetch
@@ -602,30 +604,54 @@ class NewsService:
         currency: str | None = None,
         impact: str | None = None,
         refresh: bool = False,
+        range_: str = "both",
     ) -> CalendarResponse:
+        statuses: list[NewsProviderStatus] = []
+        events: list[dict[str, Any]] = []
         async with self._client() as client:
-            data, status = await self._load(
-                client, "forexfactory", CALENDAR_TTL, self._calendar_fetch(), refresh
-            )
-        self._status["forexfactory"] = status.model_dump()
-        if data is None:
-            raise ProviderError("forexfactory", status.error or "calendar unavailable")
-        events = data
+            if range_ in ("this_week", "both"):
+                data, status = await self._load(
+                    client, "forexfactory", CALENDAR_TTL, self._calendar_fetch(), refresh
+                )
+                statuses.append(status)
+                events.extend(data or [])
+            if range_ in ("next_week", "both"):
+                data, status = await self._load(
+                    client,
+                    "forexfactory_nextweek",
+                    CALENDAR_TTL,
+                    self._calendar_fetch(CALENDAR_NEXT_URL, "forexfactory_nextweek"),
+                    refresh,
+                )
+                statuses.append(status)
+                events.extend(data or [])
+        for st in statuses:
+            self._status[st.provider] = st.model_dump()
+        answered = [st for st in statuses if st.status in ("ok", "stale")]
+        if not answered:
+            errors = "; ".join(st.error or "calendar unavailable" for st in statuses)
+            raise ProviderError("forexfactory", errors)
+
+        unique = {e["id"]: e for e in events}
+        events = sorted(unique.values(), key=lambda e: e["time_utc"])
         if currency:
             wanted = {c.strip().upper() for c in currency.split(",") if c.strip()}
             events = [e for e in events if e["currency"] in wanted]
         if impact:
-            events = [e for e in events if e["impact"] == impact]
+            impacts = {c.strip().lower() for c in impact.split(",") if c.strip()}
+            events = [e for e in events if e["impact"] in impacts]
+        fetched = [st.fetched_at for st in answered if st.fetched_at]
         return CalendarResponse(
             data_source="FF calendar",
             delayed=True,
             delay_note="Weekly economic calendar from ForexFactory via nfs.faireconomy.media; "
             "cached for at least one hour.",
-            as_of=status.fetched_at or utc_now_iso(),
-            stale=status.status == "stale",
+            as_of=min(fetched) if fetched else utc_now_iso(),
+            stale=any(st.status == "stale" for st in statuses),
+            range=range_,  # type: ignore[arg-type]
             count=len(events),
             events=events,
-            providers=[status],
+            providers=statuses,
             disclaimer=DISCLAIMER,
         )
 
@@ -694,6 +720,16 @@ class NewsService:
             CALENDAR_URL,
             "Source: ForexFactory",
             "Unofficial weekly JSON export; rate-limited, so cached for 6 hours.",
+            CALENDAR_TTL,
+        )
+        add(
+            "forexfactory_nextweek",
+            "ForexFactory next-week calendar (nfs.faireconomy.media)",
+            "calendar",
+            "https://www.forexfactory.com/calendar",
+            CALENDAR_NEXT_URL,
+            "Source: ForexFactory",
+            "Optional next-week export; it may return HTTP 404 when not published.",
             CALENDAR_TTL,
         )
         for ks in KEYED:
