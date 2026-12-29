@@ -68,9 +68,11 @@ npm run dev
 
 Open http://localhost:5173. To try the interface without the backend, run `VITE_API_MODE=mock npm run dev` in `frontend/`; it uses synthetic demo data. See the [frontend README](frontend/README.md) for more details.
 
-Run checks from the repository root with the virtual environment activated and `PYTHONPATH=.` set (on macOS and Linux, run `export PYTHONPATH=.`):
+Run checks from the repository root with the virtual environment activated:
 
 ```bash
+export PYTHONPATH=.
+
 # Run unit tests (mocked network calls)
 python -m pytest
 
