@@ -859,6 +859,7 @@
                     "geopolitics",
                     "commodities",
                     "risk_sentiment",
+                    "admin",
                     "other"
                   ],
                   "type": "string"
@@ -968,6 +969,24 @@
               "title": "Refresh"
             },
             "description": "Bypass fresh caches (still subject to provider limits)."
+          },
+          {
+            "name": "include_routine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Include routine central-bank items. The unfiltered view excludes them by default; filtered views include them unless this is false.",
+              "title": "Include Routine"
+            },
+            "description": "Include routine central-bank items. The unfiltered view excludes them by default; filtered views include them unless this is false."
           }
         ],
         "responses": {
@@ -1028,14 +1047,16 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(high|med|low|holiday)$"
+                  "pattern": "^(high|med|low|holiday)(,(high|med|low|holiday))*$"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Impact level or comma-separated levels, e.g. high,med.",
               "title": "Impact"
-            }
+            },
+            "description": "Impact level or comma-separated levels, e.g. high,med."
           },
           {
             "name": "refresh",
@@ -1046,6 +1067,23 @@
               "default": false,
               "title": "Refresh"
             }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "this_week",
+                "next_week",
+                "both"
+              ],
+              "type": "string",
+              "description": "Calendar week: this_week, next_week, or both.",
+              "default": "both",
+              "title": "Range"
+            },
+            "description": "Calendar week: this_week, next_week, or both."
           }
         ],
         "responses": {
@@ -1566,6 +1604,16 @@
       },
       "CalendarResponse": {
         "properties": {
+          "range": {
+            "type": "string",
+            "enum": [
+              "this_week",
+              "next_week",
+              "both"
+            ],
+            "title": "Range",
+            "default": "this_week"
+          },
           "data_source": {
             "type": "string",
             "title": "Data Source"
@@ -3242,6 +3290,7 @@
               "geopolitics",
               "commodities",
               "risk_sentiment",
+              "admin",
               "other"
             ],
             "title": "Category",
@@ -3258,9 +3307,22 @@
             "default": "low"
           },
           "impact_reason": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Impact Reason",
-            "description": "Rule that determined the impact label."
+            "description": "Rule that determined the impact label; null if no rule matched."
+          },
+          "is_routine": {
+            "type": "boolean",
+            "title": "Is Routine",
+            "description": "Routine central-bank administrative, statistical, or general item.",
+            "default": false
           },
           "sentiment_hint": {
             "$ref": "#/components/schemas/SentimentHint"
@@ -3279,7 +3341,6 @@
           "source_url",
           "url",
           "published_at",
-          "impact_reason",
           "sentiment_hint",
           "provider"
         ],
@@ -3298,7 +3359,8 @@
               "stale",
               "error",
               "disabled",
-              "timeout"
+              "timeout",
+              "refreshing"
             ],
             "title": "Status"
           },
@@ -3322,6 +3384,17 @@
               }
             ],
             "title": "Error"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "fetched_at": {
             "anyOf": [
@@ -3463,6 +3536,7 @@
               "error",
               "disabled",
               "timeout",
+              "refreshing",
               "unknown"
             ],
             "title": "Status",

@@ -1,54 +1,174 @@
 {
-  "data_source": "boc+boe+boj+ecb+fed+rba+snb",
+  "data_source": "7 central-bank feeds + 3 market feeds + GDELT",
   "delayed": true,
   "delay_note": "Headlines aggregated from public feeds and APIs; publication times come from each source and feeds may lag the original publication.",
-  "as_of": "2026-12-29T17:33:25Z",
-  "count": 19,
-  "total_matched": 160,
+  "as_of": "2026-12-29T17:47:52Z",
+  "count": 12,
+  "total_matched": 166,
   "items": [
     {
-      "id": "451666ef8e30d5df",
-      "title": "Minutes of the Standards Advisory Panel - November 2026",
-      "source": "Bank of England news",
-      "source_url": "https://www.bankofengland.co.uk/",
-      "url": "https://www.bankofengland.co.uk/minutes/2026/november/standards-advisory-panel-november-2026",
-      "published_at": "2026-12-29T09:52:26Z",
-      "summary": "The latest meeting of the Standards Advisory Panel (SAP)",
-      "instruments": [],
-      "currencies": [
-        "GBP"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "boe"
-    },
-    {
-      "id": "b2c6b4f6d4100ab8",
-      "title": "Average Contract Interest Rates on Loans and Discounts (Nov.)",
-      "source": "Bank of Japan what's new",
-      "source_url": "https://www.boj.or.jp/en/",
-      "url": "http://www.boj.or.jp/en/statistics/dl/loan/yaku/yaku2611.pdf",
-      "published_at": "2026-12-28T23:50:00Z",
+      "id": "54ba0ea09faa30ff",
+      "title": "Nationwide offers competitive savings account with 6.5% interest rate",
+      "source": "aol.co.uk",
+      "source_url": "https://aol.co.uk/",
+      "url": "https://www.aol.co.uk/articles/nationwide-offers-competitive-savings-account-170500000.html",
+      "published_at": "2026-12-29T17:45:00Z",
       "summary": null,
       "instruments": [],
-      "currencies": [
-        "JPY"
-      ],
+      "currencies": [],
       "category": "other",
       "impact": "med",
       "impact_reason": "central bank communication",
+      "is_routine": false,
       "sentiment_hint": {
         "score": 0.0,
         "label": "neutral",
         "heuristic": true
       },
-      "provider": "boj"
+      "provider": "gdelt"
+    },
+    {
+      "id": "2b0c36dd465ea27c",
+      "title": "Inflation likely to ease gradually, return to RBI's 4% target may extend into FY29: Experts",
+      "source": "tucsonpost.com",
+      "source_url": "https://tucsonpost.com/",
+      "url": "http://www.tucsonpost.com/news/279532032/inflation-likely-to-ease-gradually-return-to-rbi-4-target-may-extend-into-fy29-experts",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [],
+      "currencies": [],
+      "category": "inflation",
+      "impact": "med",
+      "impact_reason": "macroeconomic data",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
+    },
+    {
+      "id": "9de1fbd3657bd4ad",
+      "title": "Gold, Geopolitics et al: Navigating the economic and investment outlook for 2027",
+      "source": "thebftonline.com",
+      "source_url": "https://thebftonline.com/",
+      "url": "https://thebftonline.com/article/gold-geopolitics-et-al-navigating-the-economic-and-investment-outlook-for-2027",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [
+        "XAU",
+        "XAUUSD"
+      ],
+      "currencies": [
+        "XAU"
+      ],
+      "category": "commodities",
+      "impact": "med",
+      "impact_reason": "market-moving commodity or risk news",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
+    },
+    {
+      "id": "279f090b695d743b",
+      "title": "Gold loans of banks, NBFCs reach Rs 21.75 lakh crore, PSU banks account for largest share: Govt",
+      "source": "europesun.com",
+      "source_url": "https://europesun.com/",
+      "url": "http://www.europesun.com/news/279531994/gold-loans-of-banks-nbfcs-reach-rs-2175-lakh-crore-psu-banks-account-for-largest-share-govt",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [
+        "XAU",
+        "XAUUSD"
+      ],
+      "currencies": [
+        "XAU"
+      ],
+      "category": "commodities",
+      "impact": "med",
+      "impact_reason": "market-moving commodity or risk news",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
+    },
+    {
+      "id": "260b7b5d4f2ced6d",
+      "title": "Carlyle Co-Founder Says Inflation Will Reduce Real Value of US Debt",
+      "source": "econotimes.com",
+      "source_url": "https://econotimes.com/",
+      "url": "https://econotimes.com/Carlyle-Co-Founder-Says-Inflation-Will-Reduce-Real-Value-of-US-Debt-1790536",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [],
+      "currencies": [],
+      "category": "inflation",
+      "impact": "med",
+      "impact_reason": "macroeconomic data",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
+    },
+    {
+      "id": "9d8f2731299ec165",
+      "title": "Trump says Federal Reserve is the 'biggest and most dangerous enemy' of the US",
+      "source": "abc11.com",
+      "source_url": "https://abc11.com/",
+      "url": "https://abc11.com/story/trump-says-federal-reserve-is-biggest-most-dangerous-enemy-us/20204433/",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [],
+      "currencies": [
+        "USD"
+      ],
+      "category": "central_bank",
+      "impact": "med",
+      "impact_reason": "central bank communication",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
+    },
+    {
+      "id": "29eb4f3489d8d25e",
+      "title": "Wayne County Man, 63, Wins $500,000 Gold Rush Tripler Top Prize",
+      "source": "wcsx.com",
+      "source_url": "https://wcsx.com/",
+      "url": "https://wcsx.com/2026/12/29/wayne-county-man-63-wins-500000-gold-rush-tripler-top-prize/",
+      "published_at": "2026-12-29T17:45:00Z",
+      "summary": null,
+      "instruments": [
+        "XAU",
+        "XAUUSD"
+      ],
+      "currencies": [
+        "XAU"
+      ],
+      "category": "commodities",
+      "impact": "med",
+      "impact_reason": "market-moving commodity or risk news",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 0.0,
+        "label": "neutral",
+        "heuristic": true
+      },
+      "provider": "gdelt"
     },
     {
       "id": "a8f9cde5374da7dc",
@@ -65,6 +185,7 @@
       "category": "central_bank",
       "impact": "med",
       "impact_reason": "central bank communication",
+      "is_routine": false,
       "sentiment_hint": {
         "score": 0.0,
         "label": "neutral",
@@ -73,20 +194,44 @@
       "provider": "boj"
     },
     {
-      "id": "65c863a531b6bdaa",
-      "title": "Quarterly Schedule of Outright Purchases of Japanese Government Bonds (Competitive Auction Method) (January-March 2027)",
+      "id": "e765b7aa5c2a9805",
+      "title": "Core inflation accelerated to a three-year high, Fed’s preferred measure shows",
+      "source": "CNBC Economy",
+      "source_url": "https://www.cnbc.com/",
+      "url": "https://www.cnbc.com/2026/12/23/pce-inflation-november.html",
+      "published_at": "2026-12-23T15:16:06Z",
+      "summary": "Economists polled by Dow Jones expected November PCE inflation to be flat month over month but rise 3.7% year over year.",
+      "instruments": [],
+      "currencies": [
+        "USD"
+      ],
+      "category": "central_bank",
+      "impact": "med",
+      "impact_reason": "central bank communication",
+      "is_routine": false,
+      "sentiment_hint": {
+        "score": 1.0,
+        "label": "positive",
+        "heuristic": true
+      },
+      "provider": "cnbc_economy"
+    },
+    {
+      "id": "5b2873b285c59adc",
+      "title": "Minutes of the Monetary Policy Meeting on October 29 and 30, 2026",
       "source": "Bank of Japan what's new",
       "source_url": "https://www.boj.or.jp/en/",
-      "url": "http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/mpr261225a.pdf",
-      "published_at": "2026-12-25T08:00:00Z",
+      "url": "http://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g261030.pdf",
+      "published_at": "2026-12-22T23:50:00Z",
       "summary": null,
       "instruments": [],
       "currencies": [
         "JPY"
       ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
+      "category": "central_bank",
+      "impact": "med",
+      "impact_reason": "central bank communication",
+      "is_routine": false,
       "sentiment_hint": {
         "score": 0.0,
         "label": "neutral",
@@ -95,48 +240,30 @@
       "provider": "boj"
     },
     {
-      "id": "60371db20ac4123e",
-      "title": "Isabel Schnabel: Interview with Frankfurter Allgemeine Zeitung",
-      "source": "European Central Bank press",
-      "source_url": "https://www.ecb.europa.eu/",
-      "url": "https://www.ecb.europa.eu//press/inter/date/2026/html/ecb.in261224~e2c981aef6.en.html",
-      "published_at": "2026-12-24T07:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "EUR"
+      "id": "0f8bc2d41a99c3f5",
+      "title": "Silver News December 2026",
+      "source": "The Silver Institute",
+      "source_url": "https://silverinstitute.org/",
+      "url": "https://silverinstitute.org/silver-news-december-2026/",
+      "published_at": "2026-12-22T15:10:22Z",
+      "summary": "click here to view the article.",
+      "instruments": [
+        "XAG",
+        "XAGUSD"
       ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
+      "currencies": [
+        "XAG"
+      ],
+      "category": "commodities",
+      "impact": "med",
+      "impact_reason": "market-moving commodity or risk news",
+      "is_routine": false,
       "sentiment_hint": {
         "score": 0.0,
         "label": "neutral",
         "heuristic": true
       },
-      "provider": "ecb"
-    },
-    {
-      "id": "a6a6d0184be175d0",
-      "title": "Minutes of the Meeting of the Court of Directors held on 22 October 2026",
-      "source": "Bank of England news",
-      "source_url": "https://www.bankofengland.co.uk/",
-      "url": "https://www.bankofengland.co.uk/minutes/2026/december/court-minutes-22-october-2026",
-      "published_at": "2026-12-23T14:00:00Z",
-      "summary": "The Bank's Court of Directors acts as a unitary board, setting the organisation's strategy and budget and taking key decisions on resourcing and appointments. Required to meet a minimum seven times per year, it has five executive members from the Bank and up to nine non-executive members.",
-      "instruments": [],
-      "currencies": [
-        "GBP"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "boe"
+      "provider": "silver_institute"
     },
     {
       "id": "22b59daf8286e202",
@@ -153,342 +280,114 @@
       "category": "central_bank",
       "impact": "med",
       "impact_reason": "central bank communication",
+      "is_routine": false,
       "sentiment_hint": {
         "score": 0.0,
         "label": "neutral",
         "heuristic": true
       },
       "provider": "boe"
-    },
-    {
-      "id": "6ff0a7b3c61e2453",
-      "title": "2026-12-22 - Swiss balance of payments and international investment position",
-      "source": "Swiss National Bank press releases",
-      "source_url": "https://www.snb.ch/",
-      "url": "https://www.snb.ch/en/publications/communication/press-releases/2026/pre_20261222",
-      "published_at": "2026-12-22T08:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "CHF"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "snb"
-    },
-    {
-      "id": "74775371bbd92ef7",
-      "title": "Federal Reserve Board announces that its additional capital requirement for the largest and most complex banks will be maintained at 2026 levels through December 31, 2027, until its final rule revising the requirement takes effect",
-      "source": "Federal Reserve Board press releases",
-      "source_url": "https://www.federalreserve.gov/",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261221a.htm",
-      "published_at": "2026-12-21T21:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "USD"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "fed"
-    },
-    {
-      "id": "5fb30785a33b8969",
-      "title": "ECB updates macroprudential policy strategy for banking sector focusing on build-up of releasable capital buffers",
-      "source": "European Central Bank press",
-      "source_url": "https://www.ecb.europa.eu/",
-      "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261221_1~3342f1c4a1.en.html",
-      "published_at": "2026-12-21T11:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "EUR"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "ecb"
-    },
-    {
-      "id": "0aeca6e99a5ce785",
-      "title": "Eurosystem position paper outlines concrete proposals related to upcoming reform of EU prudential framework",
-      "source": "European Central Bank press",
-      "source_url": "https://www.ecb.europa.eu/",
-      "url": "https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.pr261221~54ea4b183b.en.html",
-      "published_at": "2026-12-21T11:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "EUR"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "ecb"
-    },
-    {
-      "id": "8180dba282188de8",
-      "title": "Federal Reserve Board invites comment on proposal to update more than 20 fixed-dollar thresholds across its banking regulations to reflect changes in the economy",
-      "source": "Federal Reserve Board press releases",
-      "source_url": "https://www.federalreserve.gov/",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261217a.htm",
-      "published_at": "2026-12-17T20:30:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "USD"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "fed"
-    },
-    {
-      "id": "1908d4b44d849fd5",
-      "title": "Federal Reserve Board issues enforcement action with former employee of Heritage State Bank",
-      "source": "Federal Reserve Board press releases",
-      "source_url": "https://www.federalreserve.gov/",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261217a.htm",
-      "published_at": "2026-12-17T16:00:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "USD"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "fed"
-    },
-    {
-      "id": "47f9e10a8f67ef5c",
-      "title": "2026-12-15 - Management takeover of Landqart AG",
-      "source": "Swiss National Bank press releases",
-      "source_url": "https://www.snb.ch/",
-      "url": "https://www.snb.ch/en/publications/communication/press-releases/2026/pre_20261215",
-      "published_at": "2026-12-15T06:15:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "CHF"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "snb"
-    },
-    {
-      "id": "1ba8d98bd1f89318",
-      "title": "2026-12-14 - SNB adjusts remuneration of sight deposits",
-      "source": "Swiss National Bank press releases",
-      "source_url": "https://www.snb.ch/",
-      "url": "https://www.snb.ch/en/publications/communication/press-releases/2026/pre_20261214",
-      "published_at": "2026-12-14T08:30:00Z",
-      "summary": null,
-      "instruments": [],
-      "currencies": [
-        "CHF"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "snb"
-    },
-    {
-      "id": "c1005c5deffd110c",
-      "title": "Appointments to the Payments System Board",
-      "source": "Reserve Bank of Australia media releases",
-      "source_url": "https://www.rba.gov.au/",
-      "url": "https://www.rba.gov.au/media-releases/2026/mr-26-35.html",
-      "published_at": "2026-12-10T05:45:00Z",
-      "summary": "The Reserve Bank of Australia welcomes the announcement by the Treasurer of appointments to the Payments System Board.",
-      "instruments": [],
-      "currencies": [
-        "AUD"
-      ],
-      "category": "other",
-      "impact": "low",
-      "impact_reason": "no high- or medium-impact rule matched",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "rba"
-    },
-    {
-      "id": "bbf2449bdce1221b",
-      "title": "Bank of Canada raises the policy rate by 25 basis points to 2¾%",
-      "source": "Bank of Canada press releases",
-      "source_url": "https://www.bankofcanada.ca/",
-      "url": "https://www.bankofcanada.ca/2026/12/fad-press-release-2026-12-09/",
-      "published_at": "2026-12-09T09:47:11Z",
-      "summary": "The Bank of Canada today increased its target for the overnight rate by 25 basis points to 2.75%, with the Bank Rate at 3% and the deposit rate at 2.70%.",
-      "instruments": [],
-      "currencies": [
-        "CAD"
-      ],
-      "category": "central_bank",
-      "impact": "high",
-      "impact_reason": "central bank rate decision",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "boc"
-    },
-    {
-      "id": "f47fd5646b74a141",
-      "title": "Bank of Canada announces finalists for the twelfth annual Governor’s Challenge",
-      "source": "Bank of Canada press releases",
-      "source_url": "https://www.bankofcanada.ca/",
-      "url": "https://www.bankofcanada.ca/2026/12/bank-canada-announces-finalists-twelfth-annual-governors-challenge/",
-      "published_at": "2026-12-01T10:00:54Z",
-      "summary": "The Bank of Canada has announced the five finalist teams in the 2026-27 edition of The Governor’s Challenge, a competition where university students simulate the role of advisor to the Bank’s Governing Council.",
-      "instruments": [],
-      "currencies": [
-        "CAD"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "boc"
-    },
-    {
-      "id": "844251723eaf2384",
-      "title": "Bank of Canada Governor Tiff Macklem to step down in June 2027",
-      "source": "Bank of Canada press releases",
-      "source_url": "https://www.bankofcanada.ca/",
-      "url": "https://www.bankofcanada.ca/2026/11/bank-of-canada-governor-tiff-macklem-to-step-down-in-june-2027/",
-      "published_at": "2026-11-16T10:00:04Z",
-      "summary": "The Board of Directors of the Bank of Canada announced today that Governor Tiff Macklem has informed them that he will not seek a second term as Governor when his seven-year term expires on June 2, 2027.",
-      "instruments": [],
-      "currencies": [
-        "CAD"
-      ],
-      "category": "central_bank",
-      "impact": "med",
-      "impact_reason": "central bank communication",
-      "sentiment_hint": {
-        "score": 0.0,
-        "label": "neutral",
-        "heuristic": true
-      },
-      "provider": "boc"
     }
   ],
   "providers": [
     {
+      "provider": "gdelt",
+      "status": "ok",
+      "items": 13,
+      "cached": true,
+      "error": null,
+      "note": "[gdelt] HTTP 429; using GDELT bulk data file",
+      "fetched_at": "2026-12-29T17:47:32Z"
+    },
+    {
       "provider": "fed",
       "status": "ok",
       "items": 20,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:13Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:21Z"
     },
     {
       "provider": "ecb",
       "status": "ok",
       "items": 15,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:14Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:22Z"
     },
     {
       "provider": "boe",
       "status": "ok",
       "items": 50,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:13Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:21Z"
     },
     {
       "provider": "boj",
       "status": "ok",
       "items": 49,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:13Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:21Z"
     },
     {
       "provider": "snb",
       "status": "ok",
       "items": 20,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:14Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:23Z"
     },
     {
       "provider": "rba",
       "status": "ok",
       "items": 1,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:13Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:21Z"
     },
     {
       "provider": "boc",
       "status": "ok",
       "items": 10,
-      "cached": false,
+      "cached": true,
       "error": null,
-      "fetched_at": "2026-12-29T17:33:13Z"
+      "note": null,
+      "fetched_at": "2026-12-29T17:34:21Z"
     },
     {
-      "provider": "gdelt",
-      "status": "error",
-      "items": 0,
-      "cached": false,
-      "error": "[gdelt] network error: ConnectTimeout",
-      "fetched_at": null
+      "provider": "cnbc_markets",
+      "status": "ok",
+      "items": 30,
+      "cached": true,
+      "error": null,
+      "note": null,
+      "fetched_at": "2026-12-29T17:47:00Z"
+    },
+    {
+      "provider": "cnbc_economy",
+      "status": "ok",
+      "items": 30,
+      "cached": true,
+      "error": null,
+      "note": null,
+      "fetched_at": "2026-12-29T17:47:00Z"
+    },
+    {
+      "provider": "silver_institute",
+      "status": "ok",
+      "items": 10,
+      "cached": true,
+      "error": null,
+      "note": null,
+      "fetched_at": "2026-12-29T17:47:00Z"
     },
     {
       "provider": "finnhub",
@@ -496,6 +395,7 @@
       "items": 0,
       "cached": false,
       "error": null,
+      "note": null,
       "fetched_at": null
     },
     {
@@ -504,6 +404,7 @@
       "items": 0,
       "cached": false,
       "error": null,
+      "note": null,
       "fetched_at": null
     },
     {
@@ -512,6 +413,7 @@
       "items": 0,
       "cached": false,
       "error": null,
+      "note": null,
       "fetched_at": null
     }
   ],

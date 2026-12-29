@@ -69,22 +69,25 @@ They are lazy to keep default requests fast. When requested, the backend fetches
 
 | Method | Path | Fixture | Purpose |
 |---|---|---|---|
-| `GET` | `/api/news` | `news.json` | Aggregated FX and metals headlines, newest first |
-| `GET` | `/api/news/calendar` | `news_calendar.json` | This week's economic calendar events, earliest first |
+| `GET` | `/api/news` | `news.json` | Aggregated FX and metals headlines |
+| `GET` | `/api/news/calendar` | `news_calendar.json` | This week's and next week's economic calendar events, earliest first |
 | `GET` | `/api/news/sources` | `news_sources.json` | News provider status, attribution, and terms notes |
 
 `GET /api/news` query parameters, all optional:
 
 - `instrument`: a six-letter pair (`EURUSD`, `XAUUSD`) or a currency/metal code (`JPY`, `XAU`). A pair matches items tagged with the pair or either leg; a code matches items tagged with that currency or instrument.
-- `category`: `central_bank`, `inflation`, `jobs`, `growth`, `trade`, `geopolitics`, `commodities`, `risk_sentiment`, or `other`.
+- `category`: `central_bank`, `inflation`, `jobs`, `growth`, `trade`, `geopolitics`, `commodities`, `risk_sentiment`, `admin`, or `other`.
 - `impact`: `high`, `med`, or `low`.
-- `source`: provider id (`fed`, `ecb`, `boe`, `boj`, `snb`, `rba`, `boc`, `gdelt`, `finnhub`, `alphavantage`, `newsapi`) or source name, case-insensitive.
+- `source`: provider id (`fed`, `ecb`, `boe`, `boj`, `snb`, `rba`, `boc`, `cnbc_markets`, `cnbc_economy`, `silver_institute`, `gdelt`, `finnhub`, `alphavantage`, `newsapi`) or source name, case-insensitive.
 - `since`: ISO-8601 date or datetime; keeps items published at or after that time.
 - `limit`: 1–200, default 50.
 - `q`: case-insensitive substring search in title and summary.
-- `refresh`: `true` bypasses fresh caches.
+- `refresh`: `true` bypasses fresh caches. GDELT ignores this flag and keeps its own cache and cooldown to respect rate limits.
+- `include_routine`: `true` includes routine central-bank items; `false` hides them.
 
 Invalid `category`, `impact`, `since`, or `limit` returns HTTP 422.
+
+With no filters, high- and medium-impact items come first, followed by low-impact items; each group is newest first. This default view hides routine items unless `include_routine=true`. Filtered requests return matching items newest first and include routine items unless `include_routine=false`. Routine central-bank notices, schedules, statistical releases, personnel notices, and speeches unrelated to policy are tagged `category=admin`, `impact=low`, and `is_routine=true`.
 
 Each item in `items`:
 
@@ -101,17 +104,20 @@ Each item in `items`:
 | `currencies` | string[] | Currency and metal codes, e.g. `USD`, `XAU` |
 | `category` | string | One of the categories above |
 | `impact` | string | `high`, `med`, or `low` |
-| `impact_reason` | string | Rule that set the impact |
+| `impact_reason` | string or null | Rule that set the impact; null if no rule matched |
+| `is_routine` | boolean | True for routine central-bank items |
 | `sentiment_hint` | object | `score` (-1 to 1), `label` (`positive`, `negative`, `neutral`), `heuristic: true` |
 | `provider` | string | Provider id that supplied the item |
 
-The response also has `count`, `total_matched` (before `limit`), `providers`, `sentiment_disclaimer`, `disclaimer`, and the usual `data_source`, `delayed`, `delay_note`, `as_of`. Each `providers` entry has `provider`, `status` (`ok`, `stale`, `error`, `timeout`, `disabled`), `items`, `cached`, `error`, and `fetched_at`. If some providers fail, the response is still HTTP 200 with partial results. If every enabled news provider fails and no stale data exists, it returns HTTP 502.
+The response also has `count`, `total_matched` (before `limit`), `providers`, `sentiment_disclaimer`, `disclaimer`, and the usual `data_source`, `delayed`, `delay_note`, `as_of`. The top-level `data_source` is a short label built from the providers that answered, such as "7 central-bank feeds + 3 market feeds + GDELT"; the full list remains in `providers`. Each `providers` entry has `provider`, `status` (`ok`, `stale`, `refreshing`, `error`, `timeout`, `disabled`), `items`, `cached`, `error`, `note`, and `fetched_at`. Providers considered but not used are listed with `enabled: false` by `/api/news/sources`, with the reason in `terms_note`. If some providers fail, the response is still HTTP 200 with partial results. If every enabled news provider fails and no stale data exists, it returns HTTP 502.
 
-Tagging is rule-based. Examples: Fed/FOMC/Powell → USD, ECB/Lagarde → EUR, BoJ/Ueda → JPY, gold/bullion → XAU, oil → CAD and NOK, iron ore → AUD. Central-bank feeds also carry their home currency. Impact is high for central-bank rate decisions, CPI, nonfarm payrolls, wars, and sanctions; medium for other central-bank communication and macro releases; otherwise low.
+Tagging is rule-based. Examples: Fed/FOMC/Powell → USD, ECB/Lagarde → EUR, BoJ/Ueda → JPY, gold/bullion → XAU, silver → XAG, platinum → XPT, palladium → XPD, precious metals → XAU/XAG/XPT, LBMA/COMEX → XAU/XAG, oil → CAD and NOK, iron ore → AUD. Central-bank feeds also carry their home currency. Impact is high for central-bank rate decisions, CPI, nonfarm payrolls, wars, and sanctions; medium for other central-bank communication and macro releases; otherwise low.
 
-`GET /api/news/calendar` accepts `currency` (one code or comma-separated codes) and `impact` (`high`, `med`, `low`, `holiday`). Each event has `id`, `time_utc`, `time_iso` (as published, with offset), `country`, `currency`, `title`, `impact`, `forecast`, `previous`, `actual`, and `source`. The weekly feed does not include `actual`, so it is usually null. `stale: true` means the cached calendar is being served because a refresh failed.
+`GET /api/news/calendar` accepts `currency` (one code or comma-separated codes) and `impact` (`high`, `med`, `low`, `holiday`, or a comma-separated list such as `high,med`), and `range`. `range=this_week` returns the current week, `range=next_week` the following week, and `range=both` (default) merges the two without duplicates. The response includes the selected `range`. If the next-week file is not published, `both` still returns this week's events and reports the next-week error in `providers`. Each event has `id`, `time_utc`, `time_iso` (as published, with offset), `country`, `currency`, `title`, `impact`, `forecast`, `previous`, `actual`, and `source`. The weekly feed does not include `actual`, so it is usually null. `stale: true` means the cached calendar is being served because a refresh failed.
 
-Providers are fetched concurrently with a 15-second overall budget, a 6-second request timeout, and one retry with backoff on 5xx or network errors (429 responses are not retried). Successful news feeds are cached for 15 minutes, keyed providers for 30 minutes, and the calendar for 6 hours. Failures are cached for 5 minutes, and the last good result is kept for up to 7 days to serve as `stale`. Items are deduplicated by normalized URL (tracking parameters removed) and by near-duplicate titles.
+Providers are fetched concurrently with a 15-second overall budget, a 6-second request timeout, and one retry with backoff on 5xx or network errors (429 responses are not retried). Successful news feeds are cached for 15 minutes (one hour for The Silver Institute and GDELT), keyed providers for 30 minutes, and each calendar week for 6 hours. Failures are cached for 5 minutes (one hour for an unavailable next-week calendar), and the last good result is kept for up to 7 days to serve as `stale`.
+
+GDELT refreshes in the background, separately from the other providers, which return without waiting for it. Each refresh sends one combined query covering currencies and precious metals. Requests are at least 6 seconds apart, and a retryable failure gets one retry with jittered backoff. If the DOC API fails, the backend reads GDELT's published 15-minute data files and records this in the provider's `note`. Failed background refreshes cool down for 5 minutes up to about an hour. GDELT's last good result is kept for 14 days. Items are deduplicated by normalized URL (tracking parameters removed) and by near-duplicate titles.
 
 Optional keyed providers are enabled only when `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, or `NEWSAPI_KEY` is set; otherwise they are reported as `disabled` and never called. FXStreet and ForexLive/investingLive RSS are not used: FXStreet's terms prohibit redistribution without authorization, and investingLive's terms do not clearly allow aggregation.
 
