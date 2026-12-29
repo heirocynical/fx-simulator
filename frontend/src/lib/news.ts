@@ -1,4 +1,5 @@
 import type {
+  NewsCalendarResponse,
   NewsEvent,
   NewsFeed,
   NewsImpact,
@@ -104,6 +105,7 @@ export function normalizeNewsItem(item: NewsItem, index: number): NormalizedNews
     category: (item.category ?? "other").trim() || "other",
     impact: normalizeImpact(item.impact ?? item.impact_level),
     impactReason: (item.impact_reason ?? "").trim(),
+    isRoutine: item.is_routine === true,
     sentimentHint: sentimentLabel(item.sentiment_hint),
     affected: collectAffected(item),
   };
@@ -153,6 +155,7 @@ export function normalizeNewsResponse(payload: NewsResponse, demo = false): News
     sentimentDisclaimer: (payload.sentiment_disclaimer ?? "").trim(),
     disclaimer: (payload.disclaimer ?? "").trim(),
     calendarStale: false,
+    calendarNotices: [],
   };
 }
 
@@ -164,6 +167,7 @@ export function normalizeNewsSources(payload: NewsSourcesResponse | NewsSourceIn
     ? payload
     : payload?.sources ?? payload?.providers ?? [];
   const sources = list.map((src) => ({
+    provider: (src.provider ?? "").trim(),
     name: (src.name ?? src.source ?? "Unnamed source").trim() || "Unnamed source",
     status: (src.status ?? "unknown").trim() || "unknown",
     attribution: (src.attribution ?? src.note ?? "").trim(),
@@ -173,7 +177,39 @@ export function normalizeNewsSources(payload: NewsSourcesResponse | NewsSourceIn
   return { sources, attribution };
 }
 
+export function calendarNotices(payload: NewsCalendarResponse): string[] {
+  const notices: string[] = [];
+  const add = (value: string | null | undefined) => {
+    const text = (value ?? "").trim();
+    if (text && !notices.includes(text)) notices.push(text);
+  };
+  for (const p of payload.providers ?? []) {
+    const failed = ["error", "timeout", "stale"].includes(p.status);
+    if (failed) {
+      if (p.provider === "forexfactory_nextweek") {
+        add(
+          p.status === "stale"
+            ? "Next week's calendar could not be refreshed. Showing previously loaded events."
+            : "Next week's calendar is not available yet. Any events available for this week are still shown."
+        );
+      } else if (p.provider === "forexfactory") {
+        add("This week's calendar is unavailable or out of date.");
+      } else {
+        add("Calendar provider " + p.provider + ": " + p.status + ".");
+      }
+    }
+    add(p.note);
+  }
+  add(payload.holiday_week_note);
+  add(payload.holiday_note);
+  add(payload.note);
+  for (const note of payload.notes ?? []) add(note);
+  if (payload.delay_note && /holiday/i.test(payload.delay_note)) add(payload.delay_note);
+  return notices;
+}
+
 export interface NewsFilters {
+  includeRoutine?: boolean;
   instruments: string[];
   category: string;
   impact: string;
@@ -194,7 +230,8 @@ export function parseNewsFilters(params: URLSearchParams): NewsFilters {
       return raw === "med" ? "medium" : raw;
     })(),
     source: (params.get("source") ?? "").trim(),
-    q: (params.get("q") ?? "").trim(),
+    q: params.get("q") ?? "",
+    includeRoutine: params.get("include_routine") === "true",
   };
 }
 
@@ -215,6 +252,7 @@ export function filterNewsItems(
   filters: NewsFilters
 ): NormalizedNewsItem[] {
   return items.filter((item) => {
+    if (item.isRoutine && !filters.includeRoutine) return false;
     if (filters.instruments.length > 0) {
       const hit = filters.instruments.some((inst) => itemMatchesInstrument(item.affected, inst));
       if (!hit) return false;
@@ -227,9 +265,9 @@ export function filterNewsItems(
       const wanted = filters.source.toLowerCase();
       if (item.source.toLowerCase() !== wanted && item.provider.toLowerCase() !== wanted) return false;
     }
-    if (filters.q) {
+    if (filters.q.trim()) {
       const hay = (item.title + " " + item.summary + " " + item.source + " " + item.affected.join(" ")).toLowerCase();
-      if (!hay.includes(filters.q.toLowerCase())) return false;
+      if (!hay.includes(filters.q.trim().toLowerCase())) return false;
     }
     return true;
   });

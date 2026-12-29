@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { loadNewsFeed } from "../api/newsClient";
 import type { NewsFeed } from "../api/newsTypes";
 
-export function useNewsFeed() {
+export function useNewsFeed(includeRoutine = false) {
   const [feed, setFeed] = useState<NewsFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -13,7 +13,7 @@ export function useNewsFeed() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    loadNewsFeed()
+    loadNewsFeed(includeRoutine)
       .then((next) => {
         if (!active) return;
         setFeed(next);
@@ -29,7 +29,7 @@ export function useNewsFeed() {
     return () => {
       active = false;
     };
-  }, [tick]);
+  }, [tick, includeRoutine]);
 
   return { feed, loading, error, retry };
 }

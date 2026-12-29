@@ -33,6 +33,11 @@ export function PairHeadlines({ pair }: { pair: string }) {
       </div>
       <div className="flex flex-col gap-2 p-3">
         <DemoBanner feed={feed} />
+        {!loading && !error && feed && (
+          <p data-testid="news-source-label" className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
+            Delayed / indicative · Source: {feed.dataSource}
+          </p>
+        )}
         {loading && <NewsSkeleton rows={2} />}
         {error && <NewsError message={error} onRetry={retry} />}
         {!loading && !error && items.length === 0 && (

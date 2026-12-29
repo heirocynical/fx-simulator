@@ -1,6 +1,6 @@
 import { buildDemoNews } from "./newsDemo";
 import type { NewsCalendarResponse, NewsFeed, NewsResponse, NewsSourcesResponse } from "./newsTypes";
-import { normalizeNewsEvent, normalizeNewsResponse, normalizeNewsSources } from "../lib/news";
+import { calendarNotices, normalizeNewsEvent, normalizeNewsResponse, normalizeNewsSources } from "../lib/news";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api").replace(/\/+$/, "");
 
@@ -64,42 +64,69 @@ function demoFeed(): NewsFeed {
  * Loads GET /api/news, GET /api/news/calendar and GET /api/news/sources when the backend exposes them.
  * If /api/news is absent, the UI uses clearly marked demo data.
  */
-export async function loadNewsFeed(): Promise<NewsFeed> {
+export async function loadNewsFeed(includeRoutine = false): Promise<NewsFeed> {
   if (!(await newsEndpointAvailable())) return demoFeed();
 
-  const news = await getJson("/news?limit=200");
+  const news = await getJson("/news?limit=200&include_routine=" + String(includeRoutine));
   if (news.status === 404) return demoFeed();
   if (news.status < 200 || news.status >= 300) {
     throw new NewsApiError("News feed returned HTTP " + String(news.status), news.status);
   }
 
-  const feed = normalizeNewsResponse(asResponse(news.body), false);
+  const newsBody = asResponse(news.body);
+  const feed = normalizeNewsResponse(newsBody, false);
+  if (!includeRoutine) feed.items = feed.items.filter((item) => !item.isRoutine);
+
+  const [calendarResult, sourcesResult] = await Promise.allSettled([
+    getJson("/news/calendar?range=both"),
+    getJson("/news/sources"),
+  ]);
+  let calendarProviders: NonNullable<NewsCalendarResponse["providers"]> = [];
 
   try {
-    const calendar = await getJson("/news/calendar");
+    if (calendarResult.status === "rejected") throw calendarResult.reason;
+    const calendar = calendarResult.value;
     if (calendar.status >= 200 && calendar.status < 300) {
       const body = calendar.body;
       const payload = (Array.isArray(body) ? { events: body } : body ?? {}) as NewsCalendarResponse;
       const raw = payload.events ?? payload.upcoming_events ?? payload.calendar ?? payload.items ?? [];
       const stale = Boolean(payload.stale);
       feed.calendarStale = stale;
+      feed.calendarNotices = calendarNotices(payload);
+      feed.calendarSource = payload.data_source ?? undefined;
+      calendarProviders = payload.providers ?? [];
       feed.events = raw
         .map((item, index) => normalizeNewsEvent(item, index))
         .filter((item): item is NonNullable<typeof item> => item !== null)
         .map((item) => ({ ...item, stale }));
       if (!feed.disclaimer && payload.disclaimer) feed.disclaimer = payload.disclaimer;
+    } else {
+      feed.calendarNotices = ["The economic calendar could not be loaded. Headlines are still available."];
     }
   } catch {
-    // Calendar is optional if the news list itself loaded.
+    feed.calendarNotices = ["The economic calendar could not be loaded. Headlines are still available."];
   }
 
   try {
-    const sources = await getJson("/news/sources");
+    if (sourcesResult.status === "rejected") throw sourcesResult.reason;
+    const sources = sourcesResult.value;
     if (sources.status >= 200 && sources.status < 300) {
       const normalized = normalizeNewsSources(
         (sources.body ?? null) as NewsSourcesResponse | null
       );
-      feed.sources = normalized.sources;
+      const statuses = new Map<string, { status?: string | null; note?: string | null }>();
+      for (const p of [...(newsBody.providers ?? []), ...calendarProviders]) {
+        if (p.provider) statuses.set(p.provider, p);
+      }
+      feed.sources = normalized.sources.map((src) => {
+        const current = src.provider ? statuses.get(src.provider) : undefined;
+        if (!current || src.status === "disabled") return src;
+        return {
+          ...src,
+          status: current.status || src.status,
+          note: (current.note ?? "").trim(),
+        };
+      });
       feed.attribution = normalized.attribution;
     }
   } catch {

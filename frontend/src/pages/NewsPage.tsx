@@ -23,7 +23,7 @@ const IMPACT_CHOICES = [
 export default function NewsPage() {
   const [params, setParams] = useSearchParams();
   const filters = parseNewsFilters(params);
-  const { feed, loading, error, retry } = useNewsFeed();
+  const { feed, loading, error, retry } = useNewsFeed(filters.includeRoutine === true);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -169,6 +169,19 @@ export default function NewsPage() {
             </select>
           </label>
         </div>
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-checked={filters.includeRoutine === true}
+            checked={filters.includeRoutine === true}
+            onChange={(e) => update({ include_routine: e.target.checked ? "true" : null })}
+            className="h-4 w-4"
+            style={{ accentColor: "var(--accent)" }}
+          />
+          Show routine posts
+          <span className="font-normal" style={{ color: "var(--muted)" }}>(central-bank notices and schedules)</span>
+        </label>
       </div>
 
       {loading && <NewsSkeleton rows={5} />}
@@ -191,7 +204,12 @@ export default function NewsPage() {
               </p>
             )}
           </section>
-          <EventsStrip events={feed.events} stale={feed.calendarStale} />
+          <EventsStrip
+            events={feed.events}
+            stale={feed.calendarStale}
+            notices={feed.calendarNotices}
+            source={feed.calendarSource}
+          />
         </div>
       )}
 
@@ -213,6 +231,7 @@ export default function NewsPage() {
                       : src.status}
                   </span>
                   {src.attribution ? " · " + src.attribution : ""}
+                  {src.note ? " · " + src.note : ""}
                 </li>
               ))}
             </ul>

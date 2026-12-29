@@ -73,7 +73,7 @@ export function NewsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-2" role="status" aria-live="polite" aria-label="Loading news">
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        Loading headlines. The first uncached request can take around 15 seconds while sources are fetched.
+        Loading headlines from news providers…
       </p>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="fx-panel flex flex-col gap-2 p-3">
@@ -112,6 +112,7 @@ export function NewsHeadline({ item, compact = false }: { item: NormalizedNewsIt
       <div className="flex flex-wrap items-center gap-1.5">
         <ImpactBadge impact={item.impact} />
         <span className="fx-badge">{categoryLabel(item.category)}</span>
+        {item.isRoutine && <span className="fx-badge">Routine</span>}
         <RelativeTime iso={item.publishedAt} />
       </div>
       <h3 className="m-0 text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>
@@ -136,7 +137,7 @@ export function NewsHeadline({ item, compact = false }: { item: NormalizedNewsIt
           {item.summary}
         </p>
       )}
-      {!compact && item.impactReason && (
+      {!compact && item.impactReason?.trim() && (
         <p className="m-0 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }} title={item.impactReason}>
           Why it matters: {item.impactReason}
         </p>
@@ -158,7 +159,17 @@ export function NewsHeadline({ item, compact = false }: { item: NormalizedNewsIt
   );
 }
 
-export function EventsStrip({ events, stale = false }: { events: NormalizedNewsEvent[]; stale?: boolean }) {
+export function EventsStrip({
+  events,
+  stale = false,
+  notices = [],
+  source,
+}: {
+  events: NormalizedNewsEvent[];
+  stale?: boolean;
+  notices?: string[];
+  source?: string;
+}) {
   const now = Date.now();
   const upcoming = events
     .filter((e) => e.impact === "high")
@@ -180,6 +191,16 @@ export function EventsStrip({ events, stale = false }: { events: NormalizedNewsE
           <span className="fx-eyebrow">Calendar</span>
         </span>
       </div>
+      {(source || notices.length > 0) && (
+        <div className="flex flex-col gap-1 px-3.5 pt-2.5 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+          {source && <p className="m-0">Source: {source} · This week and next week · Delayed / indicative</p>}
+          {notices.map((notice) => (
+            <p key={notice} data-testid="calendar-notice" className="m-0" style={{ color: "var(--text-soft)" }}>
+              {notice}
+            </p>
+          ))}
+        </div>
+      )}
       {upcoming.length === 0 ? (
         <p className="m-0 px-3.5 py-4 text-xs" style={{ color: "var(--muted)" }}>
           No upcoming high-impact events in this feed.

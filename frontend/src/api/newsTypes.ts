@@ -1,8 +1,11 @@
 /**
- * Typed news contract for the upcoming /api/news backend.
- * Every field is optional so the UI keeps working if the live shape differs.
- * Once Artemis's OpenAPI lands, these aliases can be replaced by generated types.
+ * News input types. Canonical API types are in the generated OpenAPI schema;
+ * optional fields let the same normalizers read the labeled demo fallback.
  */
+import type { components } from "./openapi.generated";
+
+export type ApiNewsItem = components["schemas"]["NewsItem"];
+export type ApiCalendarResponse = components["schemas"]["CalendarResponse"];
 
 export type NewsImpact = "high" | "medium" | "low";
 
@@ -22,6 +25,7 @@ export interface NewsItem {
   impact?: string | null;
   impact_level?: string | null;
   impact_reason?: string | null;
+  is_routine?: boolean | null;
   sentiment_hint?: string | { score?: number | null; label?: string | null; heuristic?: boolean | null } | null;
   provider?: string | null;
   source_url?: string | null;
@@ -88,6 +92,7 @@ export interface NormalizedNewsItem {
   category: string;
   impact: NewsImpact;
   impactReason: string;
+  isRoutine?: boolean;
   sentimentHint: string;
   affected: string[];
 }
@@ -118,6 +123,7 @@ export interface NewsSourceInfo {
   delayed?: boolean | null;
   note?: string | null;
   terms_note?: string | null;
+  error?: string | null;
 }
 
 export interface NewsSourcesResponse {
@@ -127,14 +133,31 @@ export interface NewsSourcesResponse {
   disclaimer?: string | null;
 }
 
+export interface NewsProviderStatus {
+  provider: string;
+  status: string;
+  error?: string | null;
+  note?: string | null;
+}
+
 export interface NormalizedNewsSource {
+  provider?: string;
   name: string;
   status: string;
   attribution: string;
   url: string | null;
+  note?: string;
 }
 
 export interface NewsCalendarResponse {
+  range?: "this_week" | "next_week" | "both" | null;
+  data_source?: string | null;
+  delay_note?: string | null;
+  providers?: NewsProviderStatus[] | null;
+  note?: string | null;
+  notes?: string[] | null;
+  holiday_note?: string | null;
+  holiday_week_note?: string | null;
   events?: NewsEvent[] | null;
   items?: NewsEvent[] | null;
   upcoming_events?: NewsEvent[] | null;
@@ -156,4 +179,6 @@ export interface NewsFeed {
   sentimentDisclaimer: string;
   disclaimer: string;
   calendarStale: boolean;
+  calendarNotices: string[];
+  calendarSource?: string;
 }
