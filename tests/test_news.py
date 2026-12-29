@@ -382,7 +382,7 @@ def test_news_endpoint_aggregates_sorts_and_reports_providers(news) -> None:
     assert res.status_code == 200
     data = res.json()
     assert data["count"] == len(data["items"]) > 0
-    ranks = {"high": 0, "med": 1, "low": 2}
+    ranks = {"high": 0, "med": 0, "low": 2}
     order = [(ranks[i["impact"]], i["published_at"]) for i in data["items"]]
     assert [r for r, _ in order] == sorted(r for r, _ in order)
     for rank in (0, 1, 2):

@@ -32,7 +32,7 @@ def test_live_news_smoke(tmp_path: Path) -> None:
     svc = NewsService(DiskCache(tmp_path / "live_news_cache"))
     news = asyncio.run(svc.get_news(limit=200))
     assert news.items
-    rank = {"high": 0, "med": 1, "low": 2}
+    rank = {"high": 0, "med": 0, "low": 1}
     assert [rank[i.impact] for i in news.items] == sorted(rank[i.impact] for i in news.items)
     assert all(not i.is_routine for i in news.items)
     ok = [p.provider for p in news.providers if p.status in ("ok", "stale")]

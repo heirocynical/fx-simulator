@@ -9,7 +9,7 @@ import random
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -50,7 +50,7 @@ GDELT_TTL = 3600
 GDELT_STALE_TTL = 14 * 24 * 3600
 GDELT_MIN_INTERVAL = 6.0
 GDELT_BACKOFF_BASE = 6.0
-GDELT_GRACE = 0.3
+GDELT_GRACE = 0.0
 GDELT_REQUEST_TIMEOUT = 20.0
 CALENDAR_TTL = 6 * 3600
 KEYED_TTL = 1800
@@ -336,15 +336,28 @@ class NewsService:
         resp = await client.get(GDELT_LASTUPDATE, timeout=GDELT_REQUEST_TIMEOUT)
         resp.raise_for_status()
         match = re.search(
-            r"https?://data\.gdeltproject\.org/gdeltv2/(\d{14}\.gkg\.csv\.zip)", resp.text
+            r"https?://data\.gdeltproject\.org/gdeltv2/((\d{14})\.gkg\.csv\.zip)", resp.text
         )
         if not match:
             raise ProviderError("gdelt", "GDELT bulk index has no knowledge graph file")
-        url = "https://data.gdeltproject.org/gdeltv2/" + match.group(1)
-        resp = await client.get(url, timeout=GDELT_REQUEST_TIMEOUT)
-        resp.raise_for_status()
-        items = await asyncio.to_thread(parse_gdelt_bulk, resp.content)
-        return [i.model_dump() for i in items]
+        latest = datetime.strptime(match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=UTC)
+        have_old = self.cache.get("news", "gdelt:stale") is not None
+        count = 1 if have_old else 2
+        items: list[NewsItem] = []
+        errors: list[Exception] = []
+        for n in range(count):
+            stamp = (latest - timedelta(minutes=15 * n)).strftime("%Y%m%d%H%M%S")
+            url = f"https://data.gdeltproject.org/gdeltv2/{stamp}.gkg.csv.zip"
+            try:
+                resp = await client.get(url, timeout=GDELT_REQUEST_TIMEOUT)
+                resp.raise_for_status()
+                items.extend(await asyncio.to_thread(parse_gdelt_bulk, resp.content))
+            except Exception as exc:
+                errors.append(exc)
+                if n == 0:
+                    raise
+        items.sort(key=lambda i: i.published_at, reverse=True)
+        return [i.model_dump() for i in dedupe(items)]
 
     async def _refresh_gdelt(self) -> None:
         try:
@@ -538,7 +551,7 @@ class NewsService:
         if not show_routine:
             items = [i for i in items if not i.is_routine]
         if unfiltered:
-            rank = {"high": 0, "med": 1, "low": 2}
+            rank = {"high": 0, "med": 0, "low": 1}
             items.sort(key=lambda i: (i.is_routine, rank[i.impact]))
         total = len(items)
         used = sorted({s.provider for s in statuses if s.status in ("ok", "stale")})
@@ -748,6 +761,14 @@ class NewsService:
             )
         for provider, name, homepage, url, reason in EXCLUDED_FEEDS:
             add(provider, name, "rss", homepage, url, f"Source: {name}", reason, 0, enabled=False)
+        if self._status.get("gdelt") is not None or self._gdelt_running():
+            live = self._gdelt_snapshot()[1]
+            for info in infos:
+                if info.provider == "gdelt":
+                    info.status = live.status
+                    info.last_success_at = live.fetched_at
+                    info.last_error = live.error
+                    info.items = live.items
         return NewsSourcesResponse(sources=infos, disclaimer=DISCLAIMER)
 
 
