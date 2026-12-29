@@ -31,7 +31,17 @@ METAL_NAMES = {
 METAL_PIPS = {"XAU": 0.01, "XAG": 0.001, "XPT": 0.01}
 
 DEFAULT_LATEST_SYMBOLS = [
-    "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "MXN", "XAU", "XAG", "XPT",
+    "EUR",
+    "GBP",
+    "JPY",
+    "CHF",
+    "CAD",
+    "AUD",
+    "NZD",
+    "MXN",
+    "XAU",
+    "XAG",
+    "XPT",
 ]
 
 FALLBACK_CURRENCY_NAMES: dict[str, str] = {
@@ -151,9 +161,7 @@ class MarketDataService:
                         pip_size=METAL_PIPS[metal],
                         is_proxy=True,
                         proxy_symbol=proxy_ticker,
-                        proxy_note=(
-                            f"Live spot via gold_api; historical OHLC uses {proxy_note}"
-                        ),
+                        proxy_note=(f"Live spot via gold_api; historical OHLC uses {proxy_note}"),
                         providers=["gold_api", "yfinance"],
                     )
                 )
@@ -171,7 +179,28 @@ class MarketDataService:
         client: httpx.AsyncClient | None = None,
     ) -> LatestRatesResponse:
         base = base.upper()
-        requested = [s.upper() for s in symbols] if symbols else list(DEFAULT_LATEST_SYMBOLS)
+        requested = (
+            [s.strip().upper().replace("/", "") for s in symbols]
+            if symbols
+            else list(DEFAULT_LATEST_SYMBOLS)
+        )
+        # ALL is reserved for every instrument. The Albanian lek (ISO code ALL) can still be
+        # requested on its own as a six-letter pair, e.g. USDALL.
+        all_requested = "ALL" in requested
+        if all_requested:
+            catalog = await self.get_instruments(client=client)
+            requested = [i.quote if i.base == "USD" else i.base for i in catalog.instruments]
+            if base != "USD":
+                requested = ["USD"] + [s for s in requested if s != base]
+        else:
+            normalized: list[str] = []
+            for s in requested:
+                if len(s) == 6 and s[:3] in SUPPORTED_METALS and s[3:] == "USD":
+                    s = s[:3]
+                elif len(s) == 6 and s[:3] == base:
+                    s = s[3:]
+                normalized.append(s)
+            requested = normalized
         fiat_syms = [s for s in requested if s not in SUPPORTED_METALS and s != base]
         metal_syms = [s for s in requested if s in SUPPORTED_METALS]
 
@@ -208,12 +237,15 @@ class MarketDataService:
 
             if not fiat_ok:
                 ff_data = await self.frankfurter.get_latest(
-                    base=base, symbols=fiat_syms, client=client
+                    base=base, symbols=None if all_requested else fiat_syms, client=client
                 )
                 ff_as_of = f"{ff_data.get('date', utc_now_iso()[:10])}T16:00:00Z"
                 as_of = ff_as_of
                 sources_used.append(self.frankfurter.name)
-                for sym, val in ff_data.get("rates", {}).items():
+                ff_rates = ff_data.get("rates", {})
+                if all_requested:
+                    ff_rates = {s: ff_rates[s] for s in fiat_syms if s in ff_rates}
+                for sym, val in ff_rates.items():
                     quotes.append(
                         RateQuote(
                             pair=f"{base}{sym}",

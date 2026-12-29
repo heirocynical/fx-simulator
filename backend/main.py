@@ -108,7 +108,12 @@ async def get_providers_status() -> ProvidersStatusResponse:
 async def get_latest_rates(
     base: str = Query("USD", min_length=3, max_length=3),
     symbols: str | None = Query(
-        None, description="Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT"
+        None,
+        description=(
+            "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT. "
+            "ALL (case-insensitive) returns every instrument; omit for the default set. "
+            "Use a six-letter pair such as USDALL for the Albanian lek only."
+        ),
     ),
 ) -> LatestRatesResponse:
     sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
