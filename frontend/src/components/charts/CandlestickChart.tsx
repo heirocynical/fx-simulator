@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -9,6 +9,7 @@ import {
   type ISeriesApi,
   type Logical,
   type Time,
+  type SeriesMarker,
   type UTCTimestamp,
 } from "lightweight-charts";
 import {
@@ -45,6 +46,12 @@ import {
 } from "../../lib/drawings";
 import { useTheme } from "../../lib/themeContext";
 import type { PracticeTimeLabels } from "../../lib/practiceTime";
+import {
+  aggregateNewsMarkers,
+  nearestBarTime,
+  type ChartNewsMarker,
+  type ChartTradeMarker,
+} from "../../lib/chartMarkers";
 
 export interface PriceLevelLine {
   price: number;
@@ -67,13 +74,14 @@ interface CandlestickChartProps {
   practiceTime?: PracticeTimeLabels;
   onDrawingsChange?: (drawings: DrawingItem[]) => void;
   newsMarkers?: ChartNewsMarker[];
+  includeLowNews?: boolean;
+  tradeMarkers?: ChartTradeMarker[];
 }
 
-export interface ChartNewsMarker {
-  time: number;
-  text: string;
-  impact?: "high" | "medium" | "low";
-}
+export type { ChartNewsMarker, ChartTradeMarker };
+
+const NEWS_COLORS_DARK = { high: "#f59e0b", medium: "#a78bfa", low: "#a1a1aa" };
+const NEWS_COLORS_LIGHT = { high: "#b45309", medium: "#6d28d9", low: "#52525b" };
 
 interface DragState {
   mode: "create" | "move" | "handle";
@@ -98,6 +106,8 @@ export function CandlestickChart({
   practiceTime,
   onDrawingsChange,
   newsMarkers = [],
+  includeLowNews = false,
+  tradeMarkers = [],
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -327,6 +337,12 @@ export function CandlestickChart({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, height]);
 
+  const aggregatedNews = useMemo(
+    () => aggregateNewsMarkers(newsMarkers, candles.map((c) => c.time), includeLowNews),
+    [newsMarkers, candles, includeLowNews]
+  );
+  const chartNewsColors = theme === "light" ? NEWS_COLORS_LIGHT : NEWS_COLORS_DARK;
+
   // Populate candle data & price lines
   useEffect(() => {
     const series = seriesRef.current;
@@ -342,6 +358,7 @@ export function CandlestickChart({
     }));
 
     let created: ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[] = [];
+    let markerPlugin: ReturnType<typeof createSeriesMarkers<Time>> | null = null;
     try {
       if (practiceTime) {
         chart.applyOptions({
@@ -372,31 +389,37 @@ export function CandlestickChart({
         },
       });
       series.setData(formatted);
-      if (newsMarkers.length > 0) {
-        const times = formatted.map((c) => Number(c.time));
-        const markers = newsMarkers
-          .map((marker) => {
-            let nearest = times[0];
-            let best = Math.abs(times[0] - marker.time);
-            for (const t of times) {
-              const d = Math.abs(t - marker.time);
-              if (d < best) {
-                best = d;
-                nearest = t;
-              }
-            }
-            if (marker.time < times[0] || marker.time > times[times.length - 1] + 86400) return null;
-            return {
-              time: nearest as UTCTimestamp,
-              position: "aboveBar" as const,
-              shape: "circle" as const,
-              color: marker.impact === "high" ? "#f59e0b" : marker.impact === "low" ? "#a1a1aa" : "#a78bfa",
-              text: marker.impact === "high" ? "H" : marker.impact === "low" ? "L" : "M",
-            };
-          })
-          .filter((m): m is NonNullable<typeof m> => m !== null);
-        if (markers.length > 0) createSeriesMarkers(series, markers);
-      }
+      const times = formatted.map((c) => Number(c.time));
+      const visibleTradeMarkers = tradeMarkers.flatMap((marker) => {
+        const time = nearestBarTime(times, marker.time);
+        return time === null ? [] : [{ ...marker, time }];
+      });
+      const combined: SeriesMarker<Time>[] = [
+        ...aggregatedNews.map((marker): SeriesMarker<Time> => ({
+          time: marker.time as UTCTimestamp,
+          position: "aboveBar",
+          shape: "circle",
+          color:
+            marker.impact === "high"
+              ? chartNewsColors.high
+              : marker.impact === "low"
+                ? chartNewsColors.low
+                : chartNewsColors.medium,
+          text: marker.label,
+        })),
+        ...visibleTradeMarkers.map((marker): SeriesMarker<Time> => {
+          const opening = marker.kind === "entry";
+          const rising = opening ? marker.direction === "long" : marker.direction === "short";
+          return {
+            time: marker.time as UTCTimestamp,
+            position: opening ? "belowBar" : "aboveBar",
+            shape: opening ? (marker.direction === "long" ? "arrowUp" : "arrowDown") : "square",
+            color: theme === "light" ? (rising ? "#1d4ed8" : "#c2410c") : rising ? "#60a5fa" : "#fb923c",
+            text: marker.text,
+          };
+        }),
+      ].sort((x, y) => Number(x.time) - Number(y.time));
+      if (combined.length > 0) markerPlugin = createSeriesMarkers(series, combined);
       created = priceLines.map((pl) =>
         series.createPriceLine({
           price: pl.price,
@@ -415,6 +438,11 @@ export function CandlestickChart({
     }
 
     return () => {
+      try {
+        markerPlugin?.detach();
+      } catch {
+        // ignore if chart was disposed
+      }
       for (const line of created) {
         try {
           series.removePriceLine(line);
@@ -423,7 +451,7 @@ export function CandlestickChart({
         }
       }
     };
-  }, [candles, priceLines, theme, decimals, rightOffsetBars, practiceTime, newsMarkers]);
+  }, [candles, priceLines, theme, decimals, rightOffsetBars, practiceTime, aggregatedNews, tradeMarkers, chartNewsColors]);
 
   // Coordinate converters (anchored to logical barIndex + price!)
   const toPixel = useCallback(
@@ -1060,10 +1088,23 @@ export function CandlestickChart({
 
       {/* Screen-reader chart summary & accessible list of drawings */}
       <p className="sr-only">{summaryText}</p>
-      {newsMarkers.length > 0 && (
-        <ul className="sr-only" aria-label="News markers on chart timeline">
-          {newsMarkers.map((marker) => (
-            <li key={marker.time + marker.text}>{marker.text}</li>
+      {aggregatedNews.length > 0 && (
+        <ul className="sr-only" aria-label="News markers on chart timeline" data-testid="chart-news-list">
+          {aggregatedNews.map((marker) => (
+            <li key={marker.time}>
+              {new Date(marker.time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC —{" "}
+              {marker.count} news {marker.count === 1 ? "item" : "items"}, highest impact {marker.impact}:{" "}
+              {marker.headlines.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
+      {tradeMarkers.length > 0 && (
+        <ul className="sr-only" aria-label="Trade markers on chart timeline" data-testid="chart-trade-list">
+          {tradeMarkers.map((marker, index) => (
+            <li key={marker.time + "-" + String(index)}>
+              {new Date(marker.time * 1000).toISOString().slice(0, 10)} — {marker.text}
+            </li>
           ))}
         </ul>
       )}
