@@ -15,7 +15,7 @@ import { Sparkline } from "../components/charts/Sparkline";
 import { ProvenanceBar } from "../components/ui/ProvenanceBar";
 import { formatRate } from "../lib/format";
 
-const FEATURED_SYMBOLS = ["EUR", "GBP", "JPY", "CHF", "XAU", "XAG", "XPT"];
+const FEATURED_SYMBOLS = ["EUR", "GBP", "JPY", "CHF", "AUD", "XAU", "XAG", "XPT"];
 
 function decimalsFor(q: RateQuote): number {
   if (q.asset_class === "metal" || q.quote === "JPY") return 2;

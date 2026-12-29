@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
-import { NavLink, Link } from "react-router-dom";
+import { NavLink, Link, useLocation } from "react-router-dom";
 import {
   Activity,
   BookOpen,
@@ -40,6 +40,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [meta, setMeta] = useState<MetaResponse | null>(null);
+  const location = useLocation();
+
+  const isNavItemActive = (to: string, routerActive: boolean): boolean => {
+    if (to === "/learn?category=Market+drivers") {
+      return location.pathname === "/learn" && location.search.includes("Market");
+    }
+    if (to === "/learn") {
+      return location.pathname === "/learn" && !location.search.includes("Market");
+    }
+    return routerActive;
+  };
 
   useEffect(() => {
     let active = true;
@@ -124,14 +135,20 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 key={to}
                 to={to}
                 end={end}
-                className={({ isActive }) =>
-                  "relative inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium no-underline transition-colors " +
-                  (isActive ? "font-semibold" : "opacity-80 hover:opacity-100")
-                }
-                style={({ isActive }) => ({
-                  color: isActive ? "var(--text)" : "var(--muted)",
-                  boxShadow: isActive ? "inset 0 -2px 0 var(--accent)" : "none",
-                })}
+                className={({ isActive }) => {
+                  const active = isNavItemActive(to, isActive);
+                  return (
+                    "relative inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium no-underline transition-colors " +
+                    (active ? "font-semibold" : "opacity-80 hover:opacity-100")
+                  );
+                }}
+                style={({ isActive }) => {
+                  const active = isNavItemActive(to, isActive);
+                  return {
+                    color: active ? "var(--text)" : "var(--muted)",
+                    boxShadow: active ? "inset 0 -2px 0 var(--accent)" : "none",
+                  };
+                }}
               >
                 <Icon size={13} aria-hidden="true" />
                 {label}

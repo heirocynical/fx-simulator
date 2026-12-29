@@ -942,7 +942,7 @@ export default function StrategyTesterPage() {
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <h3 className="m-0 text-sm font-bold">Terminal P&amp;L Distribution Histogram</h3>
                       <span className="text-xs" style={{ color: "var(--muted)" }}>
-                        Red = Loss bins · Green = Gain bins
+                        Vermilion = Loss bins · Cobalt = Gain bins
                       </span>
                     </div>
                     <div className="h-56 w-full">

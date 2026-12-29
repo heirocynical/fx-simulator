@@ -117,6 +117,16 @@ test.describe("practice game date privacy", () => {
     await page.getByRole("button", { name: /Reveal Future Candles/i }).click();
     await expect(page.getByRole("status")).toContainText(/Cutoff \d{4}-\d{2}-\d{2}/);
     await expect(page.getByText(/^As of /)).not.toContainText("shown after reveal");
+    // After reveal, visible_dates switches the chart axis to real calendar dates
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.__canvasLabels.some((label) =>
+            /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|20\d{2})\b/.test(label)
+          )
+        )
+      )
+      .toBe(true);
     await expect(overlay.locator("[data-drawing-type='trendline']")).toHaveCount(1);
 
     const after = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), stored!.key);

@@ -348,10 +348,10 @@ export function CandlestickChart({
       } else {
         chart.applyOptions({
           localization: {
-            timeFormatter: undefined,
+            timeFormatter: null,
           },
           timeScale: {
-            tickMarkFormatter: undefined,
+            tickMarkFormatter: () => null,
           },
         });
       }
