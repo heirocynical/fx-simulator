@@ -8,6 +8,7 @@ const ROUTES = [
   { name: "Strategy Tester Paper Trading", hash: "#/tester?tab=paper" },
   { name: "Practice Game Drill", hash: "#/practice" },
   { name: "Practice Game Progress", hash: "#/practice?view=progress" },
+  { name: "Market News", hash: "#/news" },
   { name: "Learning Library", hash: "#/learn" },
   { name: "Market Drivers", hash: "#/learn?category=Market+drivers" },
   { name: "Economic Calendar", hash: "#/learn/09-economic-calendar" },

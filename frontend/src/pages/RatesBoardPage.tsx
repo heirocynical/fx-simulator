@@ -5,6 +5,7 @@ import { apiClient } from "../api/client";
 import type { Instrument, LatestRatesResponse, RateQuote } from "../api/types";
 import { Sparkline } from "../components/charts/Sparkline";
 import { ProvenanceBar } from "../components/ui/ProvenanceBar";
+import { NewsRail } from "../components/news/NewsRail";
 import { formatRate } from "../lib/format";
 
 const FAV_KEY = "fx-sim-favorites-v2";
@@ -153,6 +154,8 @@ export default function RatesBoardPage() {
         </p>
         <ProvenanceBar meta={rates} />
       </header>
+
+      <NewsRail />
 
       {/* Hairline Control Strip */}
       <div className="fx-panel flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between">

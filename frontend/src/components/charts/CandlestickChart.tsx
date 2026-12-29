@@ -4,6 +4,7 @@ import {
   ColorType,
   LineStyle,
   createChart,
+  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
   type Logical,
@@ -65,6 +66,13 @@ interface CandlestickChartProps {
   rightOffsetBars?: number;
   practiceTime?: PracticeTimeLabels;
   onDrawingsChange?: (drawings: DrawingItem[]) => void;
+  newsMarkers?: ChartNewsMarker[];
+}
+
+export interface ChartNewsMarker {
+  time: number;
+  text: string;
+  impact?: "high" | "medium" | "low";
 }
 
 interface DragState {
@@ -89,6 +97,7 @@ export function CandlestickChart({
   rightOffsetBars = 6,
   practiceTime,
   onDrawingsChange,
+  newsMarkers = [],
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -363,6 +372,31 @@ export function CandlestickChart({
         },
       });
       series.setData(formatted);
+      if (newsMarkers.length > 0) {
+        const times = formatted.map((c) => Number(c.time));
+        const markers = newsMarkers
+          .map((marker) => {
+            let nearest = times[0];
+            let best = Math.abs(times[0] - marker.time);
+            for (const t of times) {
+              const d = Math.abs(t - marker.time);
+              if (d < best) {
+                best = d;
+                nearest = t;
+              }
+            }
+            if (marker.time < times[0] || marker.time > times[times.length - 1] + 86400) return null;
+            return {
+              time: nearest as UTCTimestamp,
+              position: "aboveBar" as const,
+              shape: "circle" as const,
+              color: marker.impact === "high" ? "#f59e0b" : marker.impact === "low" ? "#a1a1aa" : "#a78bfa",
+              text: marker.impact === "high" ? "H" : marker.impact === "low" ? "L" : "M",
+            };
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+        if (markers.length > 0) createSeriesMarkers(series, markers);
+      }
       created = priceLines.map((pl) =>
         series.createPriceLine({
           price: pl.price,
@@ -389,7 +423,7 @@ export function CandlestickChart({
         }
       }
     };
-  }, [candles, priceLines, theme, decimals, rightOffsetBars, practiceTime]);
+  }, [candles, priceLines, theme, decimals, rightOffsetBars, practiceTime, newsMarkers]);
 
   // Coordinate converters (anchored to logical barIndex + price!)
   const toPixel = useCallback(
@@ -1026,6 +1060,13 @@ export function CandlestickChart({
 
       {/* Screen-reader chart summary & accessible list of drawings */}
       <p className="sr-only">{summaryText}</p>
+      {newsMarkers.length > 0 && (
+        <ul className="sr-only" aria-label="News markers on chart timeline">
+          {newsMarkers.map((marker) => (
+            <li key={marker.time + marker.text}>{marker.text}</li>
+          ))}
+        </ul>
+      )}
       {enableDrawing && drawings.length > 0 && (
         <ul className="sr-only" aria-label="Chart drawings list">
           {drawings.map((d) => (

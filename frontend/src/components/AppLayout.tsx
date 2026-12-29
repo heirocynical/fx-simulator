@@ -10,6 +10,7 @@ import {
   Keyboard,
   Menu,
   Moon,
+  Newspaper,
   Search,
   Sun,
   Target,
@@ -20,14 +21,15 @@ import { FALLBACK_DISCLAIMER, FALLBACK_SIM_WARNING } from "../api/constants";
 import type { MetaResponse } from "../api/types";
 import { useTheme } from "../lib/themeContext";
 import { DisclaimerBanner } from "./ui/ProvenanceBar";
+import ShortcutsModal from "./ui/ShortcutsModal";
 
 const CommandPalette = lazy(() => import("./ui/CommandPalette"));
-const ShortcutsModal = lazy(() => import("./ui/ShortcutsModal"));
 
 const NAV_ITEMS = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/rates", label: "Rates", icon: Activity, end: false },
   { to: "/tester", label: "Tester", icon: CandleIcon, end: false },
+  { to: "/news", label: "News", icon: Newspaper, end: false },
   { to: "/practice", label: "Practice", icon: Target, end: false },
   { to: "/learn", label: "Learn", icon: BookOpen, end: true },
   { to: "/learn?category=Market+drivers", label: "Drivers", icon: Globe2, end: false },

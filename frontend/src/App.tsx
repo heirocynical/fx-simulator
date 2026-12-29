@@ -9,6 +9,7 @@ const RatesBoardPage = lazy(() => import("./pages/RatesBoardPage"));
 const StrategyTesterPage = lazy(() => import("./pages/StrategyTesterPage"));
 const PracticeGamePage = lazy(() => import("./pages/PracticeGamePage"));
 const LearnPage = lazy(() => import("./pages/LearnPage"));
+const NewsPage = lazy(() => import("./pages/NewsPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -43,6 +44,7 @@ const router = createHashRouter([
       { path: "rates", element: <RatesBoardPage /> },
       { path: "tester", element: <StrategyTesterPage /> },
       { path: "practice", element: <PracticeGamePage /> },
+      { path: "news", element: <NewsPage /> },
       { path: "learn", element: <LearnPage /> },
       { path: "learn/:slug", element: <LearnPage /> },
       { path: "*", element: <NotFoundPage /> },

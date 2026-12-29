@@ -36,7 +36,10 @@ import type {
   PaperPortfolioResponse,
   Timeframe,
 } from "../api/types";
-import { CandlestickChart, type PriceLevelLine } from "../components/charts/CandlestickChart";
+import { CandlestickChart, type ChartNewsMarker, type PriceLevelLine } from "../components/charts/CandlestickChart";
+import { PairHeadlines } from "../components/news/PairHeadlines";
+import { filterNewsForPair } from "../lib/news";
+import { useNewsFeed } from "../lib/useNewsFeed";
 import { DisclaimerBanner, ProvenanceBar } from "../components/ui/ProvenanceBar";
 import { formatPct, formatRate, formatUsd, prefersReducedMotion } from "../lib/format";
 import { useTheme } from "../lib/themeContext";
@@ -220,6 +223,18 @@ export default function StrategyTesterPage() {
       volume: b.volume,
     }));
   }, [history, replayIndex]);
+
+  const newsFeed = useNewsFeed();
+  const selectedPair = btForm.pair ?? "EURUSD";
+  const newsMarkers: ChartNewsMarker[] = useMemo(() => {
+    const relevant = filterNewsForPair(newsFeed.feed?.items ?? [], selectedPair);
+    return relevant.flatMap((item) => {
+      if (!item.publishedAt) return [];
+      const time = Math.floor(Date.parse(item.publishedAt) / 1000);
+      if (!Number.isFinite(time)) return [];
+      return [{ time, text: item.title, impact: item.impact }];
+    });
+  }, [newsFeed.feed, selectedPair]);
 
   const latestTradeLines: PriceLevelLine[] = useMemo(() => {
     if (!btResult || btResult.trades.length === 0) return [];
@@ -637,6 +652,7 @@ export default function StrategyTesterPage() {
 
                   <CandlestickChart
                     candles={chartCandles}
+                    newsMarkers={newsMarkers}
                     decimals={decimalsForPair(btResult.pair)}
                     priceLines={latestTradeLines}
                     height={340}
@@ -652,6 +668,8 @@ export default function StrategyTesterPage() {
                     }
                   />
                 </section>
+
+                <PairHeadlines pair={selectedPair} />
 
                 {/* Equity & Drawdown Charts */}
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
