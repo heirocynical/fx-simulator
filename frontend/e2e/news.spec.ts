@@ -156,4 +156,37 @@ test.describe("market news", () => {
     await expect(page).not.toHaveURL(/include_routine=true/);
     await expect(page.getByText("Routine auction schedule")).toHaveCount(0);
   });
+
+  test("metals backtest uses a suitable position size and explains zero-trade runs", async ({ page }) => {
+    await page.goto("/#/tester?pair=EURUSD", { waitUntil: "networkidle" });
+    const form = page.getByRole("form", { name: "Historical backtest parameters" });
+    const run = form.getByRole("button", { name: "Run Historical Backtest" });
+    const units = form.getByLabel("Notional Units");
+    await expect(units).toHaveValue("10000");
+
+    await form.getByLabel("Pair / Metal").selectOption("XAUUSD");
+    await expect(units).toHaveValue("10");
+    await run.click();
+    await expect(page.getByRole("heading", { name: "XAUUSD (1d) · sma_crossover" })).toBeVisible();
+    await expect(page.getByTestId("chart-trade-list")).toContainText("Long #1");
+    await expect(page.getByTestId("backtest-empty")).toHaveCount(0);
+
+    // 1000 ounces exceeds the available simulated capital.
+    await units.fill("1000");
+    await run.click();
+    await expect(page.getByTestId("backtest-empty")).toContainText("No trades in this backtest");
+    await expect(page.getByTestId("backtest-empty")).toContainText("Reduce Notional Units");
+    await expect(page.getByText("0.0%", { exact: true })).toHaveCount(0);
+  });
+
+  test("tester chart lists grouped high and medium news and can include low impact", async ({ page }) => {
+    await page.goto("/#/tester?pair=XAUUSD", { waitUntil: "networkidle" });
+    const list = page.getByTestId("chart-news-list");
+    await expect(list).toBeAttached();
+    const before = (await list.locator("li").allTextContents()).join(" ");
+    expect(before).not.toContain("highest impact low");
+    expect(before).toMatch(/highest impact (high|medium)/);
+    await page.getByRole("checkbox", { name: "Show low-impact news on chart" }).check();
+    await expect(list).toContainText("highest impact low");
+  });
 });
