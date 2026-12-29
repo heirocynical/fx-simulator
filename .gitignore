@@ -24,3 +24,8 @@ CONTRACT_READY
 .vscode/
 .idea/
 *.swp
+
+# Local secrets
+.env
+.env.*
+!.env.example

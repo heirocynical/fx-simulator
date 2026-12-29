@@ -47,6 +47,27 @@ make test-live
 make lint
 ```
 
+## Data sources and attribution
+
+Market data: Frankfurter (ECB reference rates), Open ExchangeRate-API (open.er-api.com), gold-api.com, and Yahoo Finance via `yfinance`.
+
+News (`/api/news`, `/api/news/calendar`, `/api/news/sources`) uses headlines, short feed descriptions, and links only. Full articles are never fetched or republished.
+
+| Provider | Source | Notes |
+|---|---|---|
+| Federal Reserve | https://www.federalreserve.gov/feeds/press_all.xml | Source: Board of Governors of the Federal Reserve System |
+| ECB | https://www.ecb.europa.eu/rss/press.html | Source: European Central Bank |
+| Bank of England | https://www.bankofengland.co.uk/rss/news | Source: Bank of England |
+| Bank of Japan | https://www.boj.or.jp/en/rss/whatsnew.xml | Source: Bank of Japan |
+| Swiss National Bank | https://www.snb.ch/public/en/rss/pressrel | Source: Swiss National Bank |
+| RBA | https://www.rba.gov.au/rss/rss-cb-media-releases.xml | Source: Reserve Bank of Australia (most site material CC BY 4.0) |
+| Bank of Canada | https://www.bankofcanada.ca/content_type/press-releases/feed/ | Source: Bank of Canada |
+| GDELT DOC 2.0 | https://api.gdeltproject.org/api/v2/doc/doc | Source: The GDELT Project. Rate-limited to about one request per 5 seconds; may be unavailable from some networks |
+| ForexFactory calendar | https://nfs.faireconomy.media/ff_calendar_thisweek.json | Source: ForexFactory. Cached for 6 hours because the export is rate-limited |
+| Finnhub, Alpha Vantage, NewsAPI | optional | Enabled only when `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, or `NEWSAPI_KEY` is set. See `.env.example`. Finnhub terms restrict redistribution to personal use |
+
+Not included: FXStreet RSS (terms prohibit redistribution without prior authorization) and ForexLive/investingLive RSS (terms do not clearly allow aggregating headlines).
+
 ## API Contract
 
 See [`CONTRACT.md`](./CONTRACT.md), the OpenAPI schema at [`backend/openapi.json`](./backend/openapi.json), and offline mock fixtures in [`backend/fixtures/`](./backend/fixtures/).

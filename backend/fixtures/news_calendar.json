@@ -1,0 +1,125 @@
+{
+  "data_source": "forexfactory",
+  "delayed": true,
+  "delay_note": "Weekly economic calendar from ForexFactory via nfs.faireconomy.media; cached for at least one hour.",
+  "as_of": "2026-12-29T17:33:25Z",
+  "stale": false,
+  "count": 8,
+  "events": [
+    {
+      "id": "656d81414dcaf43e",
+      "time_utc": "2026-12-27T20:00:00Z",
+      "time_iso": "2026-12-27T15:00:00-05:00",
+      "country": "NZD",
+      "currency": "NZD",
+      "title": "Bank Holiday",
+      "impact": "holiday",
+      "forecast": null,
+      "previous": null,
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "a1b84fdb23df0ad0",
+      "time_utc": "2026-12-27T21:00:00Z",
+      "time_iso": "2026-12-27T16:00:00-05:00",
+      "country": "AUD",
+      "currency": "AUD",
+      "title": "Bank Holiday",
+      "impact": "holiday",
+      "forecast": null,
+      "previous": null,
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "20942d464795d0ac",
+      "time_utc": "2026-12-27T23:50:00Z",
+      "time_iso": "2026-12-27T18:50:00-05:00",
+      "country": "JPY",
+      "currency": "JPY",
+      "title": "BOJ Summary of Opinions",
+      "impact": "low",
+      "forecast": null,
+      "previous": null,
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "8877dc8aecf405db",
+      "time_utc": "2026-12-27T23:50:00Z",
+      "time_iso": "2026-12-27T18:50:00-05:00",
+      "country": "JPY",
+      "currency": "JPY",
+      "title": "Prelim Industrial Production m/m",
+      "impact": "low",
+      "forecast": "1.3%",
+      "previous": "-1.6%",
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "f0f072ece586d9b1",
+      "time_utc": "2026-12-27T23:50:00Z",
+      "time_iso": "2026-12-27T18:50:00-05:00",
+      "country": "JPY",
+      "currency": "JPY",
+      "title": "Retail Sales y/y",
+      "impact": "low",
+      "forecast": "2.7%",
+      "previous": "3.6%",
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "e87210748f56225a",
+      "time_utc": "2026-12-28T08:00:00Z",
+      "time_iso": "2026-12-28T03:00:00-05:00",
+      "country": "GBP",
+      "currency": "GBP",
+      "title": "Bank Holiday",
+      "impact": "holiday",
+      "forecast": null,
+      "previous": null,
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "496acff4921e6e03",
+      "time_utc": "2026-12-28T13:00:00Z",
+      "time_iso": "2026-12-28T08:00:00-05:00",
+      "country": "CAD",
+      "currency": "CAD",
+      "title": "Bank Holiday",
+      "impact": "holiday",
+      "forecast": null,
+      "previous": null,
+      "actual": null,
+      "source": "ForexFactory"
+    },
+    {
+      "id": "2519929ea60321e6",
+      "time_utc": "2026-12-28T13:30:00Z",
+      "time_iso": "2026-12-28T08:30:00-05:00",
+      "country": "USD",
+      "currency": "USD",
+      "title": "Goods Trade Balance",
+      "impact": "low",
+      "forecast": "-145.7B",
+      "previous": "-149.5B",
+      "actual": null,
+      "source": "ForexFactory"
+    }
+  ],
+  "providers": [
+    {
+      "provider": "forexfactory",
+      "status": "ok",
+      "items": 38,
+      "cached": false,
+      "error": null,
+      "fetched_at": "2026-12-29T17:33:25Z"
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}

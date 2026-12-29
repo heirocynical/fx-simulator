@@ -815,6 +815,283 @@
           }
         }
       }
+    },
+    "/api/news": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Get News",
+        "operationId": "get_news_api_news_get",
+        "parameters": [
+          {
+            "name": "instrument",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Pair such as EURUSD or XAUUSD, or a currency such as JPY.",
+              "title": "Instrument"
+            },
+            "description": "Pair such as EURUSD or XAUUSD, or a currency such as JPY."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "central_bank",
+                    "inflation",
+                    "jobs",
+                    "growth",
+                    "trade",
+                    "geopolitics",
+                    "commodities",
+                    "risk_sentiment",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "impact",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high",
+                    "med",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Impact"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Provider id (e.g. fed, gdelt) or source name.",
+              "title": "Source"
+            },
+            "description": "Provider id (e.g. fed, gdelt) or source name."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO-8601 date or datetime; keep newer items.",
+              "title": "Since"
+            },
+            "description": "ISO-8601 date or datetime; keep newer items."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive text search in title and summary.",
+              "title": "Q"
+            },
+            "description": "Case-insensitive text search in title and summary."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Bypass fresh caches (still subject to provider limits).",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "Bypass fresh caches (still subject to provider limits)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/news/calendar": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Get News Calendar",
+        "operationId": "get_news_calendar_api_news_calendar_get",
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Currency code or comma-separated codes.",
+              "title": "Currency"
+            },
+            "description": "Currency code or comma-separated codes."
+          },
+          {
+            "name": "impact",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(high|med|low|holiday)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Impact"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Refresh"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/news/sources": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Get News Sources",
+        "operationId": "get_news_sources_api_news_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsSourcesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1196,6 +1473,155 @@
           "accuracy_pct"
         ],
         "title": "BreakdownStat"
+      },
+      "CalendarEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "time_utc": {
+            "type": "string",
+            "title": "Time Utc",
+            "description": "Event time converted to UTC, ISO-8601 with Z."
+          },
+          "time_iso": {
+            "type": "string",
+            "title": "Time Iso",
+            "description": "Event time as published, ISO-8601 with its offset."
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Country code as published by the calendar."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "high",
+              "med",
+              "low",
+              "holiday"
+            ],
+            "title": "Impact"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "ForexFactory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "time_utc",
+          "time_iso",
+          "country",
+          "currency",
+          "title",
+          "impact"
+        ],
+        "title": "CalendarEvent"
+      },
+      "CalendarResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/NewsProviderStatus"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "count",
+          "events",
+          "providers",
+          "disclaimer"
+        ],
+        "title": "CalendarResponse"
       },
       "CalibrationBucket": {
         "properties": {
@@ -2749,6 +3175,367 @@
         ],
         "title": "MonteCarloResponse"
       },
+      "NewsItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable hash of the normalized URL."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Publisher name, e.g. 'Federal Reserve' or a domain."
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "Publisher homepage."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "title": "Published At",
+            "description": "Publication time in UTC, ISO-8601 with Z."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "Short excerpt from the feed description, at most ~300 characters."
+          },
+          "instruments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Instruments"
+          },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "central_bank",
+              "inflation",
+              "jobs",
+              "growth",
+              "trade",
+              "geopolitics",
+              "commodities",
+              "risk_sentiment",
+              "other"
+            ],
+            "title": "Category",
+            "default": "other"
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Impact",
+            "default": "low"
+          },
+          "impact_reason": {
+            "type": "string",
+            "title": "Impact Reason",
+            "description": "Rule that determined the impact label."
+          },
+          "sentiment_hint": {
+            "$ref": "#/components/schemas/SentimentHint"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Provider that supplied the item, e.g. 'fed', 'gdelt'."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "source",
+          "source_url",
+          "url",
+          "published_at",
+          "impact_reason",
+          "sentiment_hint",
+          "provider"
+        ],
+        "title": "NewsItem"
+      },
+      "NewsProviderStatus": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "stale",
+              "error",
+              "disabled",
+              "timeout"
+            ],
+            "title": "Status"
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "default": 0
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "status"
+        ],
+        "title": "NewsProviderStatus"
+      },
+      "NewsResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total_matched": {
+            "type": "integer",
+            "title": "Total Matched"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/NewsProviderStatus"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "sentiment_disclaimer": {
+            "type": "string",
+            "title": "Sentiment Disclaimer"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "count",
+          "total_matched",
+          "items",
+          "providers",
+          "sentiment_disclaimer",
+          "disclaimer"
+        ],
+        "title": "NewsResponse"
+      },
+      "NewsSourceInfo": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "api",
+              "rss",
+              "calendar"
+            ],
+            "title": "Kind"
+          },
+          "homepage": {
+            "type": "string",
+            "title": "Homepage"
+          },
+          "feed_url": {
+            "type": "string",
+            "title": "Feed Url"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "terms_note": {
+            "type": "string",
+            "title": "Terms Note"
+          },
+          "requires_key": {
+            "type": "boolean",
+            "title": "Requires Key",
+            "default": false
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "title": "Ttl Seconds"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "stale",
+              "error",
+              "disabled",
+              "timeout",
+              "unknown"
+            ],
+            "title": "Status",
+            "default": "unknown"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "name",
+          "kind",
+          "homepage",
+          "feed_url",
+          "attribution",
+          "terms_note",
+          "ttl_seconds"
+        ],
+        "title": "NewsSourceInfo"
+      },
+      "NewsSourcesResponse": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/NewsSourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources",
+          "disclaimer"
+        ],
+        "title": "NewsSourcesResponse"
+      },
       "OHLCBar": {
         "properties": {
           "timestamp": {
@@ -3459,6 +4246,38 @@
           "played_at"
         ],
         "title": "RecentGameRecord"
+      },
+      "SentimentHint": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Score",
+            "description": "Lexicon score from -1 to 1."
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative",
+              "neutral"
+            ],
+            "title": "Label"
+          },
+          "heuristic": {
+            "type": "boolean",
+            "title": "Heuristic",
+            "description": "Always true: a keyword heuristic, not a model.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "label"
+        ],
+        "title": "SentimentHint"
       },
       "TradeRecord": {
         "properties": {

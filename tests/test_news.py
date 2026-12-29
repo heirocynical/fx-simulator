@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -524,3 +525,16 @@ def test_stable_ids() -> None:
     b = parse_gdelt(GDELT)[0]
     assert a.id == b.id and len(a.id) >= 12
     assert datetime.fromisoformat(a.published_at.replace("Z", "+00:00")).tzinfo == UTC
+
+
+def test_news_fixtures_match_schema() -> None:
+    from backend import schemas
+    from backend.config import FIXTURES_DIR
+
+    for name, model in (
+        ("news.json", schemas.NewsResponse),
+        ("news_calendar.json", schemas.CalendarResponse),
+        ("news_sources.json", schemas.NewsSourcesResponse),
+    ):
+        schemas_data = json.loads((FIXTURES_DIR / name).read_text(encoding="utf-8"))
+        model.model_validate(schemas_data)
