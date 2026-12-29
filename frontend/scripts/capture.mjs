@@ -201,13 +201,16 @@ try {
     fullPage: false,
     beforeShot: async (page) => {
       const overlay = page.getByTestId("drawing-overlay");
+      await page.getByRole("button", { name: "Trend Line" }).click();
+      await overlay.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const b = await overlay.boundingBox();
       if (!b) return;
-      await page.getByRole("button", { name: "Trend Line" }).click();
       await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.65);
       await page.mouse.down();
       await page.mouse.move(b.x + b.width * 0.72, b.y + b.height * 0.35, { steps: 5 });
       await page.mouse.up();
+      await overlay.locator("[data-drawing-type='trendline']").waitFor({ state: "attached" });
+      await overlay.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   });
 

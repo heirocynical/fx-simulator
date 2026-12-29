@@ -7,6 +7,7 @@ import {
   type IChartApi,
   type ISeriesApi,
   type Logical,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import {
@@ -41,6 +42,7 @@ import {
   type UndoState,
 } from "../../lib/drawings";
 import { useTheme } from "../../lib/themeContext";
+import type { PracticeTimeLabels } from "../../lib/practiceTime";
 
 export interface PriceLevelLine {
   price: number;
@@ -60,6 +62,7 @@ interface CandlestickChartProps {
   enablePredictedPath?: boolean;
   storageKey?: string;
   rightOffsetBars?: number;
+  practiceTime?: PracticeTimeLabels;
   onDrawingsChange?: (drawings: DrawingItem[]) => void;
 }
 
@@ -83,6 +86,7 @@ export function CandlestickChart({
   enablePredictedPath = false,
   storageKey,
   rightOffsetBars = 6,
+  practiceTime,
   onDrawingsChange,
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +171,11 @@ export function CandlestickChart({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [enableDrawing, handleUndo, handleDeleteSelected, selectedId]);
 
+  const practiceTimeRef = useRef(practiceTime);
+  useEffect(() => {
+    practiceTimeRef.current = practiceTime;
+  }, [practiceTime]);
+
   // Initialize TradingView Lightweight Charts canvas
   useEffect(() => {
     const el = containerRef.current;
@@ -194,11 +203,25 @@ export function CandlestickChart({
         horzLines: { color: gridColor },
       },
       rightPriceScale: { borderColor: gridColor },
+      ...(practiceTimeRef.current
+        ? {
+            localization: {
+              timeFormatter: (time: Time) =>
+                typeof time === "number" ? practiceTimeRef.current?.crosshair.get(time) ?? "" : "",
+            },
+          }
+        : {}),
       timeScale: {
         borderColor: gridColor,
         timeVisible: true,
         secondsVisible: false,
         rightOffset: rightOffsetBars,
+        ...(practiceTimeRef.current
+          ? {
+              tickMarkFormatter: (time: Time) =>
+                typeof time === "number" ? practiceTimeRef.current?.ticks.get(time) ?? "" : "",
+            }
+          : {}),
       },
       crosshair: {
         vertLine: { color: isLight ? "#0f766e" : "#2dd4bf", width: 1, style: LineStyle.Dashed },
@@ -285,6 +308,18 @@ export function CandlestickChart({
 
     let created: ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[] = [];
     try {
+      if (practiceTime) {
+        chart.applyOptions({
+          localization: {
+            timeFormatter: (time: Time) =>
+              typeof time === "number" ? practiceTime.crosshair.get(time) ?? "" : "",
+          },
+          timeScale: {
+            tickMarkFormatter: (time: Time) =>
+              typeof time === "number" ? practiceTime.ticks.get(time) ?? "" : "",
+          },
+        });
+      }
       series.applyOptions({
         priceFormat: {
           type: "price",
@@ -319,7 +354,7 @@ export function CandlestickChart({
         }
       }
     };
-  }, [candles, priceLines, theme, decimals, rightOffsetBars]);
+  }, [candles, priceLines, theme, decimals, rightOffsetBars, practiceTime]);
 
   // Coordinate converters (anchored to logical barIndex + price!)
   const toPixel = useCallback(
@@ -875,6 +910,12 @@ export function CandlestickChart({
           </svg>
         )}
       </div>
+
+      {practiceTime && (
+        <p className="m-0 text-[11px]" style={{ color: "var(--dim)" }}>
+          Horizontal axis: bars relative to the cutoff (0). Negative bars are before the cutoff; positive bars are after it.
+        </p>
+      )}
 
       {/* Screen-reader chart summary & accessible list of drawings */}
       <p className="sr-only">{summaryText}</p>

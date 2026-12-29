@@ -29,6 +29,7 @@ import {
   type PredictedPathGrade,
 } from "../lib/drawings";
 import { formatPct, prefersReducedMotion } from "../lib/format";
+import { buildPracticeTimeLabels } from "../lib/practiceTime";
 
 const GAME_PAIRS = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "XAGUSD", "AUDUSD"];
 
@@ -187,6 +188,11 @@ export default function PracticeGamePage() {
     return [...visible, ...revealed];
   }, [round, reveal, revealedCount]);
 
+  const practiceTime = useMemo(
+    () => buildPracticeTimeLabels(displayedCandles, round?.visible_bars.length ?? 0),
+    [displayedCandles, round]
+  );
+
   const priceLines: PriceLevelLine[] = useMemo(() => {
     if (!round) return [];
     const lines: PriceLevelLine[] = [
@@ -242,7 +248,7 @@ export default function PracticeGamePage() {
           Zero-leakage candlestick drills with real dates stripped until reveal. Draw trendlines,
           support/resistance zones, Fibonacci levels, or a predicted path before committing.
         </p>
-        <ProvenanceBar meta={round} />
+        <ProvenanceBar meta={round} hideDates={!reveal} />
       </header>
 
       {error && (
@@ -311,6 +317,7 @@ export default function PracticeGamePage() {
 
             <CandlestickChart
               candles={displayedCandles}
+              practiceTime={practiceTime}
               decimals={decimalsForPair(round.pair)}
               priceLines={priceLines}
               height={370}

@@ -1,14 +1,17 @@
 import { AlertTriangle, Clock, FlaskConical, Layers } from "lucide-react";
 import type { ProvenanceMeta } from "../../api/types";
 import { formatAsOf } from "../../lib/format";
+import { redactPracticeDates } from "../../lib/practiceTime";
 
 interface ProvenanceBarProps {
   meta?: ProvenanceMeta | null;
   forceSimulated?: boolean;
+  hideDates?: boolean;
 }
 
-export function ProvenanceBar({ meta, forceSimulated }: ProvenanceBarProps) {
+export function ProvenanceBar({ meta, forceSimulated, hideDates = false }: ProvenanceBarProps) {
   if (!meta) return null;
+  const safe = (text: string) => (hideDates ? redactPracticeDates(text) : text);
   const isSim = Boolean(forceSimulated || meta.simulated);
 
   return (
@@ -17,7 +20,7 @@ export function ProvenanceBar({ meta, forceSimulated }: ProvenanceBarProps) {
       aria-label="Data provenance and status"
     >
       {meta.delayed && (
-        <span className="fx-badge fx-badge-warn" title={meta.delay_note ?? "Delayed / indicative data"}>
+        <span className="fx-badge fx-badge-warn" title={safe(meta.delay_note ?? "Delayed / indicative data")}>
           <Clock size={12} aria-hidden="true" />
           Delayed / indicative
         </span>
@@ -31,22 +34,22 @@ export function ProvenanceBar({ meta, forceSimulated }: ProvenanceBarProps) {
       {meta.is_proxy && (
         <span
           className="fx-badge fx-badge-warn"
-          title={meta.proxy_note ?? "Futures proxy used for historical metals OHLC"}
+          title={safe(meta.proxy_note ?? "Futures proxy used for historical metals OHLC")}
         >
           <Layers size={12} aria-hidden="true" />
           Futures Proxy
         </span>
       )}
-      <span className="fx-badge">Source: {meta.data_source}</span>
-      <span className="fx-badge font-mono-num">As of {formatAsOf(meta.as_of)}</span>
+      <span className="fx-badge">Source: {safe(meta.data_source)}</span>
+      <span className="fx-badge font-mono-num">{hideDates ? "As of: shown after reveal" : "As of " + formatAsOf(meta.as_of)}</span>
       {meta.proxy_note && (
         <span className="w-full text-[11px]" style={{ color: "var(--warn)" }}>
-          Proxy disclosure: {meta.proxy_note}
+          Proxy disclosure: {safe(meta.proxy_note)}
         </span>
       )}
       {meta.delay_note && !meta.proxy_note && (
         <span className="w-full text-[11px]" style={{ color: "var(--muted)" }}>
-          {meta.delay_note}
+          {safe(meta.delay_note)}
         </span>
       )}
     </div>
