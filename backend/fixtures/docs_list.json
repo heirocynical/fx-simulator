@@ -1,17 +1,200 @@
 {
-  "count": 1,
+  "count": 13,
   "docs": [
     {
       "slug": "01-forex-basics",
       "title": "Forex Basics: Pairs, Pips, Lots, Spreads, and Sessions",
-      "summary": "How currency pairs are quoted, what pips and lots mean, how spreads create transaction cost, and when major sessions overlap.",
+      "summary": "How currency pairs are quoted, what pips and lots mean, why spreads create friction on every trade, and how major global sessions behave.",
       "order": 1,
-      "reading_time_min": 6,
+      "reading_time_min": 3,
       "tags": [
         "basics",
         "mechanics",
-        "spreads"
-      ]
+        "spreads",
+        "sessions"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "02-risk-management",
+      "title": "Risk Management: Drawdowns, Leverage, and Survival",
+      "summary": "Why risk control matters more than entry signals, how leverage magnifies losses and triggers margin calls, and how drawdown math works against you.",
+      "order": 2,
+      "reading_time_min": 3,
+      "tags": [
+        "risk",
+        "leverage",
+        "drawdown",
+        "survival"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "03-position-sizing",
+      "title": "Position Sizing with Worked Examples",
+      "summary": "Step-by-step formulas and worked numerical examples for sizing FX and precious-metals trades from account equity and stop-loss distance.",
+      "order": 3,
+      "reading_time_min": 2,
+      "tags": [
+        "position-sizing",
+        "math",
+        "risk",
+        "examples"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "04-candlestick-patterns",
+      "title": "Candlestick Patterns: Reading Price Action Honestly",
+      "summary": "How OHLC candles encode buying and selling pressure, classic patterns (engulfing, doji, hammer), and why context matters more than isolated shapes.",
+      "order": 4,
+      "reading_time_min": 2,
+      "tags": [
+        "candlesticks",
+        "price-action",
+        "patterns"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "05-technical-analysis",
+      "title": "Technical Analysis: Trend, Support/Resistance, and Indicators",
+      "summary": "Practical guide to moving averages, RSI, MACD, Bollinger Bands, and ATR — what each measures, how they lag, and how to avoid indicator overload.",
+      "order": 5,
+      "reading_time_min": 2,
+      "tags": [
+        "technical-analysis",
+        "indicators",
+        "trend"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "06-fundamental-analysis",
+      "title": "Fundamental Analysis: Interest Rates, Inflation, and Central Banks",
+      "summary": "What actually drives multi-week and multi-month currency trends: rate differentials, CPI, central bank policy, and risk sentiment.",
+      "order": 6,
+      "reading_time_min": 2,
+      "tags": [
+        "fundamentals",
+        "macro",
+        "central-banks",
+        "cpi"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "07-trading-psychology",
+      "title": "Trading Psychology and Mindset: Discipline, Journaling, and Cognitive Biases",
+      "summary": "Honest look at why smart people still lose money trading — tilt, overconfidence, loss aversion, and how structured journaling builds measurable discipline.",
+      "order": 7,
+      "reading_time_min": 2,
+      "tags": [
+        "psychology",
+        "mindset",
+        "journaling",
+        "discipline"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "08-guide-index",
+      "title": "Docs Index: Learn and Market Drivers",
+      "summary": "A directory of all learning guides and the guides on what moves the forex and precious-metals markets.",
+      "order": 8,
+      "reading_time_min": 2,
+      "tags": [
+        "index",
+        "navigation"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "09-economic-calendar",
+      "title": "How to Read an Economic Calendar",
+      "summary": "A practical guide to release importance, forecasts and surprises, revisions, time zones, central bank events, and trading costs around news.",
+      "order": 9,
+      "reading_time_min": 8,
+      "tags": [
+        "calendar",
+        "macro",
+        "news",
+        "nfp",
+        "central-banks"
+      ],
+      "category": "Learn",
+      "section": "learn"
+    },
+    {
+      "slug": "10-central-banks-and-inflation",
+      "title": "Market Drivers: Central Banks, Carry Trades, and Inflation",
+      "summary": "How policy rates, interest-rate differentials, carry trades, CPI, and PCE affect exchange rates.",
+      "order": 10,
+      "reading_time_min": 5,
+      "tags": [
+        "market-drivers",
+        "central-banks",
+        "carry-trade",
+        "inflation"
+      ],
+      "category": "Market drivers",
+      "section": "market-drivers"
+    },
+    {
+      "slug": "11-jobs-growth-and-trade",
+      "title": "Market Drivers: Jobs, Growth, and External Balances",
+      "summary": "How employment reports, GDP, purchasing managers' indexes, trade balances, and current accounts affect currencies.",
+      "order": 11,
+      "reading_time_min": 5,
+      "tags": [
+        "market-drivers",
+        "employment",
+        "gdp",
+        "pmi",
+        "trade"
+      ],
+      "category": "Market drivers",
+      "section": "market-drivers"
+    },
+    {
+      "slug": "12-risk-commodities-and-politics",
+      "title": "Market Drivers: Risk Sentiment, Commodities, and Politics",
+      "summary": "How risk appetite, safe havens, commodity prices, geopolitics, and elections affect currencies.",
+      "order": 12,
+      "reading_time_min": 5,
+      "tags": [
+        "market-drivers",
+        "risk-sentiment",
+        "commodities",
+        "geopolitics"
+      ],
+      "category": "Market drivers",
+      "section": "market-drivers"
+    },
+    {
+      "slug": "13-liquidity-positioning-and-metals",
+      "title": "Market Drivers: Liquidity, Positioning, and Precious Metals",
+      "summary": "How trading sessions, futures positioning in CFTC reports, real yields, and the dollar affect currencies and metals.",
+      "order": 13,
+      "reading_time_min": 5,
+      "tags": [
+        "market-drivers",
+        "liquidity",
+        "sessions",
+        "cot",
+        "metals",
+        "gold"
+      ],
+      "category": "Market drivers",
+      "section": "market-drivers"
     }
   ],
   "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."

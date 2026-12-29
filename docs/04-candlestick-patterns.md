@@ -2,6 +2,7 @@
 title: Candlestick Patterns: Reading Price Action Honestly
 summary: How OHLC candles encode buying and selling pressure, classic patterns (engulfing, doji, hammer), and why context matters more than isolated shapes.
 order: 4
+category: Learn
 tags: candlesticks, price-action, patterns
 ---
 
@@ -35,3 +36,8 @@ Isolated candlestick patterns have **weak standalone predictive power** in liqui
 4. Upcoming **macro news** (which can invalidate any chart pattern instantly)
 
 Use the **Chart-Reading Practice Game** in this app to test whether patterns actually improve your personal accuracy over dozens of blind rounds.
+
+## Related guides
+
+- [How to Read an Economic Calendar](09-economic-calendar.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

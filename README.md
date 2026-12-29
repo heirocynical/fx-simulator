@@ -29,7 +29,7 @@ An educational forex and precious-metals (XAU, XAG, XPT) trading simulator, stra
    - Tracks accuracy over time, streaks, calibration, and per-pair / per-evidence-type stats.
 
 5. **Honest Learning Docs**
-   - Seven in-app markdown guides in `docs/` covering forex basics, risk management, position sizing, candlestick patterns, technical analysis, fundamental analysis, and trading psychology.
+   - In-app markdown guides in `docs/`, listed in the [docs index](docs/08-guide-index.md). **Learn** covers forex basics, risk management, position sizing, candlestick patterns, technical and fundamental analysis, trading psychology, and reading an economic calendar. **Market drivers** covers what moves currencies and precious metals.
 
 ## Quickstart
 

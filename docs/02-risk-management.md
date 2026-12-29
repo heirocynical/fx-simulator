@@ -2,6 +2,7 @@
 title: Risk Management: Drawdowns, Leverage, and Survival
 summary: Why risk control matters more than entry signals, how leverage magnifies losses and triggers margin calls, and how drawdown math works against you.
 order: 2
+category: Learn
 tags: risk, leverage, drawdown, survival
 ---
 
@@ -50,3 +51,9 @@ A high win rate does **not** guarantee profitability if one large loss erases te
 2. Calculate position size from that stop distance — never pick a lot size first.
 3. Cap **correlated exposure** (being long EURUSD, GBPUSD, and AUDUSD at once is mostly one big short-USD bet).
 4. Set a daily or weekly **loss limit** that forces you to stop trading when tilted.
+
+## Related guides
+
+- [How to Read an Economic Calendar](09-economic-calendar.md)
+- [Market Drivers: Risk Sentiment, Commodities, and Politics](12-risk-commodities-and-politics.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

@@ -2,6 +2,7 @@
 title: Position Sizing with Worked Examples
 summary: Step-by-step formulas and worked numerical examples for sizing FX and precious-metals trades from account equity and stop-loss distance.
 order: 3
+category: Learn
 tags: position-sizing, math, risk, examples
 ---
 
@@ -48,3 +49,8 @@ Position Units = Dollar Risk / Stop Distance in USD per Unit
 - **Ignoring spreads and slippage:** On a tight 10-pip stop, a 2-pip round-trip cost is an extra 20% risk.
 - **Martingale / doubling down after losses:** Exponentially increases ruin risk; a normal losing streak can blow up the account.
 - **Volatility blindness:** Gold moves far more in percentage terms than EURUSD. Using ATR-based stops naturally scales your position size down when volatility spikes.
+
+## Related guides
+
+- [How to Read an Economic Calendar](09-economic-calendar.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

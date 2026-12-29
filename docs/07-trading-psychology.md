@@ -2,6 +2,7 @@
 title: Trading Psychology and Mindset: Discipline, Journaling, and Cognitive Biases
 summary: Honest look at why smart people still lose money trading — tilt, overconfidence, loss aversion, and how structured journaling builds measurable discipline.
 order: 7
+category: Learn
 tags: psychology, mindset, journaling, discipline
 ---
 
@@ -38,3 +39,8 @@ Treat simulation and backtesting as **deliberate practice**:
 - Run hundreds of blind chart rounds and log your evidence checklist.
 - Stress-test ideas with realistic spreads, slippage, and Monte Carlo drawdown distributions.
 - Only ever risk real money you can genuinely afford to lose — and remember that sitting in cash is always a valid position.
+
+## Related guides
+
+- [Market Drivers: Risk Sentiment, Commodities, and Politics](12-risk-commodities-and-politics.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)

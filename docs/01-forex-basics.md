@@ -2,6 +2,7 @@
 title: Forex Basics: Pairs, Pips, Lots, Spreads, and Sessions
 summary: How currency pairs are quoted, what pips and lots mean, why spreads create friction on every trade, and how major global sessions behave.
 order: 1
+category: Learn
 tags: basics, mechanics, spreads, sessions
 ---
 
@@ -54,3 +55,8 @@ Forex trades roughly 24 hours a day from Sunday evening to Friday evening (New Y
 - **Sydney / Tokyo (Asian session):** typically quieter for EUR/GBP, more active for JPY and AUD.
 - **London (European session):** deepest liquidity and largest share of daily FX volume.
 - **New York (North American session):** high activity, especially during the **London–New York overlap** (roughly 8:00 AM – 12:00 PM ET) when major US economic releases hit.
+
+## Related guides
+
+- [Market Drivers: Liquidity, Positioning, and Precious Metals](13-liquidity-positioning-and-metals.md)
+- [Docs Index: Learn and Market Drivers](08-guide-index.md)
