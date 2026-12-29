@@ -584,6 +584,12 @@ export interface components {
         };
         /** CalendarResponse */
         CalendarResponse: {
+            /**
+             * Range
+             * @default this_week
+             * @enum {string}
+             */
+            range: "this_week" | "next_week" | "both";
             /** Data Source */
             data_source: string;
             /**
@@ -1365,7 +1371,7 @@ export interface components {
              * @default other
              * @enum {string}
              */
-            category: "central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "other";
+            category: "central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "admin" | "other";
             /**
              * Impact
              * @default low
@@ -1374,9 +1380,15 @@ export interface components {
             impact: "high" | "med" | "low";
             /**
              * Impact Reason
-             * @description Rule that determined the impact label.
+             * @description Rule that determined the impact label; null if no rule matched.
              */
-            impact_reason: string;
+            impact_reason?: string | null;
+            /**
+             * Is Routine
+             * @description Routine central-bank administrative, statistical, or general item.
+             * @default false
+             */
+            is_routine: boolean;
             sentiment_hint: components["schemas"]["SentimentHint"];
             /**
              * Provider
@@ -1392,7 +1404,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "ok" | "stale" | "error" | "disabled" | "timeout";
+            status: "ok" | "stale" | "error" | "disabled" | "timeout" | "refreshing";
             /**
              * Items
              * @default 0
@@ -1405,6 +1417,8 @@ export interface components {
             cached: boolean;
             /** Error */
             error?: string | null;
+            /** Note */
+            note?: string | null;
             /** Fetched At */
             fetched_at?: string | null;
         };
@@ -1470,7 +1484,7 @@ export interface components {
              * @default unknown
              * @enum {string}
              */
-            status: "ok" | "stale" | "error" | "disabled" | "timeout" | "unknown";
+            status: "ok" | "stale" | "error" | "disabled" | "timeout" | "refreshing" | "unknown";
             /** Last Success At */
             last_success_at?: string | null;
             /** Last Error */
@@ -2389,7 +2403,7 @@ export interface operations {
             query?: {
                 /** @description Pair such as EURUSD or XAUUSD, or a currency such as JPY. */
                 instrument?: string | null;
-                category?: ("central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "other") | null;
+                category?: ("central_bank" | "inflation" | "jobs" | "growth" | "trade" | "geopolitics" | "commodities" | "risk_sentiment" | "admin" | "other") | null;
                 impact?: ("high" | "med" | "low") | null;
                 /** @description Provider id (e.g. fed, gdelt) or source name. */
                 source?: string | null;
@@ -2400,6 +2414,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Bypass fresh caches (still subject to provider limits). */
                 refresh?: boolean;
+                /** @description Include routine central-bank items. The unfiltered view excludes them by default; filtered views include them unless this is false. */
+                include_routine?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -2432,8 +2448,11 @@ export interface operations {
             query?: {
                 /** @description Currency code or comma-separated codes. */
                 currency?: string | null;
+                /** @description Impact level or comma-separated levels, e.g. high,med. */
                 impact?: string | null;
                 refresh?: boolean;
+                /** @description Calendar week: this_week, next_week, or both. */
+                range?: "this_week" | "next_week" | "both";
             };
             header?: never;
             path?: never;
