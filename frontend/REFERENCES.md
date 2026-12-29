@@ -9,6 +9,8 @@ All third-party libraries and design references used in `fx-simulator/web` are p
 | [Recharts](https://github.com/recharts/recharts) | `^3.1.0` | MIT | Declarative React SVG charts for equity curves, drawdown areas, Monte Carlo percentile fan charts, and P&L histograms. |
 | [React](https://github.com/facebook/react) & React DOM | `^19.1.0` | MIT | Component UI runtime. |
 | [React Router](https://github.com/remix-run/react-router) | `^7.6.0` | MIT | Client-side hash routing (`createHashRouter`) with route-level code splitting. |
+| [react-markdown](https://github.com/remarkjs/react-markdown) | `^10.1.0` | MIT | Safe React Markdown renderer for Learning Library guides. |
+| [remark-gfm](https://github.com/remarkjs/remark-gfm) | `^4.0.1` | MIT | GitHub Flavored Markdown plugin (tables, strikethrough, autolinks) for guides. |
 | [Lucide React](https://github.com/lucide-icons/lucide) | `^0.511.0` | ISC | Crisp, accessible 1.5px stroke icons. |
 
 ## Build & Quality Tooling (Dev Dependencies)

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  FastForward,
   FlaskConical,
   Pause,
   Play,
@@ -26,38 +25,39 @@ import {
   YAxis,
 } from "recharts";
 import { apiClient } from "../api/client";
-import { DISCLAIMER_TEXT, INSTRUMENTS } from "../api/mockAdapter";
+import { FALLBACK_DISCLAIMER, FALLBACK_SIM_WARNING } from "../api/mockAdapter";
 import type {
   BacktestRequest,
   BacktestResponse,
+  ChartCandle,
+  HistoryResponse,
   MonteCarloRequest,
   MonteCarloResponse,
-  PaperSessionResponse,
+  PaperPortfolioResponse,
   Timeframe,
-  TradeSide,
 } from "../api/types";
 import { CandlestickChart, type PriceLevelLine } from "../components/charts/CandlestickChart";
 import { DisclaimerBanner, ProvenanceBar } from "../components/ui/ProvenanceBar";
-import { formatPct, formatPips, formatRate, formatUsd, prefersReducedMotion } from "../lib/format";
+import { formatPct, formatRate, formatUsd, prefersReducedMotion } from "../lib/format";
 import { useTheme } from "../lib/themeContext";
 
 type TesterTab = "replay" | "montecarlo" | "paper";
 
-const POPULAR_PAIRS = [
+const TESTER_PAIRS = [
   "EURUSD",
   "GBPUSD",
   "USDJPY",
   "USDCAD",
   "AUDUSD",
+  "USDCHF",
   "XAUUSD",
   "XAGUSD",
   "XPTUSD",
-  "USDMXN",
-  "USDCHF",
 ];
 
-function getDecimals(pair: string): number {
-  return INSTRUMENTS.find((i) => i.symbol === pair)?.decimals ?? 4;
+function decimalsForPair(pair: string): number {
+  if (pair.includes("JPY") || pair.startsWith("XA") || pair.startsWith("XP")) return 2;
+  return 4;
 }
 
 export default function StrategyTesterPage() {
@@ -69,98 +69,139 @@ export default function StrategyTesterPage() {
     rawTab === "montecarlo" || rawTab === "paper" ? rawTab : "replay";
   const initialPair = searchParams.get("pair") ?? "EURUSD";
 
-  // Historical Replay form state
+  // Historical Replay & Backtest state
   const [btForm, setBtForm] = useState<BacktestRequest>({
-    pair: initialPair,
-    timeframe: "1h",
-    start_date: "2026-12-01",
-    end_date: "2026-12-28",
-    side: "buy",
-    hold_bars: 28,
-    size_lots: 0.25,
-    leverage: 20,
-    stop_loss_pips: 25,
-    take_profit_pips: 50,
+    pair: TESTER_PAIRS.includes(initialPair) ? initialPair : "EURUSD",
+    interval: "1d",
+    start: "2026-06-01",
+    end: "2026-12-29",
+    strategy: "sma_crossover",
+    strategy_params: { fast: 10, slow: 30 },
+    manual_entries: [],
+    hold_bars: 15,
+    position_size: 10000,
     initial_capital: 10000,
+    leverage: 10,
+    stop_loss_pct: 1.5,
+    take_profit_pct: 3.0,
+    costs: { spread_pips: 1.0, commission_per_trade: 0, slippage_pips: 0.2 },
   });
+  const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [btResult, setBtResult] = useState<BacktestResponse | null>(null);
-  const [replayIndex, setReplayIndex] = useState<number>(60);
+  const [btError, setBtError] = useState<string | null>(null);
+  const [replayIndex, setReplayIndex] = useState<number>(120);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
-  // Monte Carlo form state
+  // Monte Carlo state
   const [mcForm, setMcForm] = useState<MonteCarloRequest>({
-    pair: initialPair,
-    side: "buy",
-    size_lots: 0.25,
-    leverage: 20,
-    stop_loss_pips: 30,
-    take_profit_pips: 60,
+    pair: TESTER_PAIRS.includes(initialPair) ? initialPair : "EURUSD",
+    interval: "1d",
+    lookback_days: 252,
+    horizon_steps: 30,
+    num_paths: 500,
+    method: "block_bootstrap",
+    block_size: 5,
+    seed: 42,
+    direction: "long",
+    position_size: 10000,
     initial_capital: 10000,
-    n_paths: 500,
-    horizon_bars: 30,
-    annual_vol_pct: 9.5,
-    annual_drift_pct: 0,
-    seed: 202612,
+    leverage: 10,
+    stop_loss_pct: 1.5,
+    take_profit_pct: 3.0,
+    costs: { spread_pips: 1.0, commission_per_trade: 0, slippage_pips: 0.2 },
   });
   const [mcResult, setMcResult] = useState<MonteCarloResponse | null>(null);
+  const [mcError, setMcError] = useState<string | null>(null);
 
   // Paper Trading state
-  const [paper, setPaper] = useState<PaperSessionResponse | null>(null);
-  const [paperPair, setPaperPair] = useState<string>(initialPair);
-  const [paperSide, setPaperSide] = useState<TradeSide>("buy");
-  const [paperSize, setPaperSize] = useState<number>(0.1);
-  const [paperLeverage, setPaperLeverage] = useState<number>(20);
-  const [paperSl, setPaperSl] = useState<number>(25);
-  const [paperTp, setPaperTp] = useState<number>(50);
+  const [paper, setPaper] = useState<PaperPortfolioResponse | null>(null);
+  const [paperError, setPaperError] = useState<string | null>(null);
+  const [paperPair, setPaperPair] = useState<string>(
+    TESTER_PAIRS.includes(initialPair) ? initialPair : "EURUSD"
+  );
+  const [paperDir, setPaperDir] = useState<"long" | "short">("long");
+  const [paperUnits, setPaperUnits] = useState<number>(10000);
+  const [paperLev, setPaperLev] = useState<number>(10);
+  const [paperNote, setPaperNote] = useState<string>("Trend breakout practice");
 
-  const runBacktest = useCallback(async (req: BacktestRequest) => {
+  const runBacktestAndHistory = useCallback(async (req: BacktestRequest) => {
     setIsPlaying(false);
-    const res = await apiClient.runBacktest(req);
-    setBtResult(res);
-    setReplayIndex(res.candles.length);
+    setBtError(null);
+    try {
+      const [hist, bt] = await Promise.all([
+        apiClient.getHistory({
+          pair: req.pair ?? "EURUSD",
+          interval: (req.interval ?? "1d") as Timeframe,
+          start: req.start,
+          end: req.end,
+          limit: 180,
+        }),
+        apiClient.runBacktest(req),
+      ]);
+      setHistory(hist);
+      setBtResult(bt);
+      setReplayIndex(hist.bars.length);
+    } catch (err) {
+      setBtError(err instanceof Error ? err.message : "Backtest failed.");
+    }
   }, []);
 
   const runMonteCarlo = useCallback(async (req: MonteCarloRequest) => {
-    const res = await apiClient.runMonteCarlo(req);
-    setMcResult(res);
+    setMcError(null);
+    try {
+      const res = await apiClient.runMonteCarlo(req);
+      setMcResult(res);
+    } catch (err) {
+      setMcError(err instanceof Error ? err.message : "Monte Carlo failed.");
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
     Promise.all([
+      apiClient.getHistory({
+        pair: btForm.pair ?? "EURUSD",
+        interval: (btForm.interval ?? "1d") as Timeframe,
+        start: btForm.start,
+        end: btForm.end,
+        limit: 180,
+      }),
       apiClient.runBacktest(btForm),
       apiClient.runMonteCarlo(mcForm),
-      apiClient.getPaperSession(),
+      apiClient.getPaperPortfolio(),
     ])
-      .then(([bt, mc, pp]) => {
+      .then(([hist, bt, mc, pp]) => {
         if (!active) return;
+        setHistory(hist);
         setBtResult(bt);
-        setReplayIndex(bt.candles.length);
+        setReplayIndex(hist.bars.length);
         setMcResult(mc);
         setPaper(pp);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        setBtError(err instanceof Error ? err.message : "Could not load simulator data.");
+      });
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Replay timer
   useEffect(() => {
-    if (!isPlaying || !btResult) return;
-    const stepMs = prefersReducedMotion() ? 650 : 280;
+    if (!isPlaying || !history) return;
+    const stepMs = prefersReducedMotion() ? 650 : 250;
     const id = window.setInterval(() => {
       setReplayIndex((curr) => {
-        if (curr >= btResult.candles.length) {
+        if (curr >= history.bars.length) {
           setIsPlaying(false);
-          return btResult.candles.length;
+          return history.bars.length;
         }
         return curr + 1;
       });
     }, stepMs);
     return () => window.clearInterval(id);
-  }, [isPlaying, btResult]);
+  }, [isPlaying, history]);
 
   const switchTab = (next: TesterTab) => {
     const params = new URLSearchParams(searchParams);
@@ -168,28 +209,48 @@ export default function StrategyTesterPage() {
     setSearchParams(params, { replace: true });
   };
 
-  const visibleCandles = useMemo(() => {
-    if (!btResult) return [];
-    return btResult.candles.slice(0, Math.max(btResult.entry_index + 1, replayIndex));
-  }, [btResult, replayIndex]);
+  const chartCandles: ChartCandle[] = useMemo(() => {
+    if (!history) return [];
+    return history.bars.slice(0, Math.max(15, replayIndex)).map((b) => ({
+      time: Math.floor(new Date(b.timestamp).getTime() / 1000),
+      open: b.open,
+      high: b.high,
+      low: b.low,
+      close: b.close,
+      volume: b.volume,
+    }));
+  }, [history, replayIndex]);
 
-  const visibleEquity = useMemo(() => {
-    if (!btResult) return [];
-    return btResult.equity_curve.slice(0, Math.max(btResult.entry_index + 1, replayIndex));
-  }, [btResult, replayIndex]);
-
-  const replayPriceLines: PriceLevelLine[] = useMemo(() => {
-    if (!btResult) return [];
-    const lines: PriceLevelLine[] = [
-      { price: btResult.trade.entry_price, title: "ENTRY", color: "#7dd3fc" },
-      { price: btResult.trade.stop_loss_price, title: "SL", color: "#fb7185", dashed: true },
-      { price: btResult.trade.take_profit_price, title: "TP", color: "#34d399", dashed: true },
+  const latestTradeLines: PriceLevelLine[] = useMemo(() => {
+    if (!btResult || btResult.trades.length === 0) return [];
+    const last = btResult.trades[btResult.trades.length - 1];
+    return [
+      { price: last.entry_price, title: "LAST ENTRY", color: "#38bdf8" },
+      { price: last.exit_price, title: "LAST EXIT", color: last.net_pnl >= 0 ? "#34d399" : "#fb7185", dashed: true },
     ];
-    if (replayIndex > btResult.exit_index) {
-      lines.push({ price: btResult.trade.exit_price, title: "EXIT", color: "#fbbf24" });
-    }
-    return lines;
-  }, [btResult, replayIndex]);
+  }, [btResult]);
+
+  const equitySeries = useMemo(() => {
+    if (!btResult) return [];
+    return btResult.equity_curve.map((pt, idx) => ({
+      idx: idx + 1,
+      date: pt.timestamp.slice(0, 10),
+      equity: pt.equity,
+      drawdown_pct: -Math.abs(pt.drawdown_pct),
+    }));
+  }, [btResult]);
+
+  const mcHistogram = useMemo(() => {
+    if (!mcResult) return [];
+    return mcResult.pnl_histogram.map((b) => {
+      const mid = (b.bin_start + b.bin_end) / 2;
+      return {
+        label: (b.bin_start >= 0 ? "+" : "") + "$" + String(Math.round(b.bin_start)),
+        count: b.count,
+        isLoss: mid < 0,
+      };
+    });
+  }, [mcResult]);
 
   const chartColors = useMemo(() => {
     const isLight = theme === "light";
@@ -200,14 +261,18 @@ export default function StrategyTesterPage() {
       good: isLight ? "#047857" : "#34d399",
       bad: isLight ? "#be123c" : "#fb7185",
       warn: isLight ? "#b45309" : "#fbbf24",
-      info: isLight ? "#0369a1" : "#7dd3fc",
+      info: isLight ? "#0369a1" : "#38bdf8",
       tooltipBg: isLight ? "#ffffff" : "#10192b",
       tooltipBorder: isLight ? "#cbd5e1" : "#2d4062",
     };
   }, [theme]);
 
   const activeMeta =
-    tab === "replay" ? btResult : tab === "montecarlo" ? mcResult : paper;
+    tab === "replay"
+      ? history ?? btResult
+      : tab === "montecarlo"
+      ? mcResult
+      : paper;
 
   return (
     <div className="flex flex-col gap-6">
@@ -218,14 +283,14 @@ export default function StrategyTesterPage() {
           </h1>
           <span className="fx-badge fx-badge-info">
             <FlaskConical size={12} aria-hidden="true" />
-            SIMULATED ENVIRONMENT
+            {tab === "montecarlo" ? "SIMULATED MONTE CARLO" : tab === "paper" ? "FORWARD PAPER TRADING" : "HISTORICAL BACKTEST"}
           </span>
         </div>
         <p className="m-0 max-w-3xl text-sm" style={{ color: "var(--text-soft)" }}>
-          Test historical entries with spread costs, leverage, and stop/target rules, stress-test
-          uncertainty with Monte Carlo paths, or run a forward paper-trading session.
+          No-lookahead historical backtesting with spread &amp; slippage costs, seeded Monte Carlo
+          tail-risk distributions, and live-rate forward paper trading.
         </p>
-        <ProvenanceBar meta={activeMeta} forceSimulated />
+        <ProvenanceBar meta={activeMeta} forceSimulated={tab === "montecarlo"} />
       </header>
 
       {/* Mode Tabs */}
@@ -239,7 +304,7 @@ export default function StrategyTesterPage() {
           [
             { id: "replay", label: "Historical Replay" },
             { id: "montecarlo", label: "Monte Carlo (SIMULATED)" },
-            { id: "paper", label: "Future · Paper Trading (SIMULATED)" },
+            { id: "paper", label: "Future · Paper Trading" },
           ] as const
         ).map((item) => {
           const active = tab === item.id;
@@ -261,17 +326,16 @@ export default function StrategyTesterPage() {
       {/* TAB 1: HISTORICAL REPLAY */}
       {tab === "replay" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
-          {/* Parameters Form */}
           <form
             aria-label="Historical backtest parameters"
             className="fx-card flex h-fit flex-col gap-3.5 p-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void runBacktest(btForm);
+              void runBacktestAndHistory(btForm);
             }}
           >
             <h2 className="m-0 text-sm font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-              Replay Parameters
+              Backtest Parameters
             </h2>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -282,7 +346,7 @@ export default function StrategyTesterPage() {
                   value={btForm.pair}
                   onChange={(e) => setBtForm((f) => ({ ...f, pair: e.target.value }))}
                 >
-                  {POPULAR_PAIRS.map((p) => (
+                  {TESTER_PAIRS.map((p) => (
                     <option key={p} value={p}>
                       {p}
                     </option>
@@ -291,20 +355,41 @@ export default function StrategyTesterPage() {
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-medium">
-                Timeframe
+                Interval
                 <select
                   className="fx-input"
-                  value={btForm.timeframe}
+                  value={btForm.interval}
                   onChange={(e) =>
-                    setBtForm((f) => ({ ...f, timeframe: e.target.value as Timeframe }))
+                    setBtForm((f) => ({
+                      ...f,
+                      interval: e.target.value as BacktestRequest["interval"],
+                    }))
                   }
                 >
-                  <option value="15m">15m</option>
-                  <option value="1h">1h</option>
                   <option value="1d">1d</option>
+                  <option value="1h">1h</option>
+                  <option value="15m">15m</option>
                 </select>
               </label>
             </div>
+
+            <label className="flex flex-col gap-1 text-xs font-medium">
+              Strategy Rule
+              <select
+                className="fx-input"
+                value={btForm.strategy}
+                onChange={(e) =>
+                  setBtForm((f) => ({
+                    ...f,
+                    strategy: e.target.value as BacktestRequest["strategy"],
+                  }))
+                }
+              >
+                <option value="sma_crossover">SMA Crossover (10/30)</option>
+                <option value="rsi_threshold">RSI Mean Reversion (30/70)</option>
+                <option value="breakout">20-Bar Channel Breakout</option>
+              </select>
+            </label>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="flex flex-col gap-1 text-xs font-medium">
@@ -312,8 +397,8 @@ export default function StrategyTesterPage() {
                 <input
                   type="date"
                   className="fx-input"
-                  value={btForm.start_date}
-                  onChange={(e) => setBtForm((f) => ({ ...f, start_date: e.target.value }))}
+                  value={btForm.start}
+                  onChange={(e) => setBtForm((f) => ({ ...f, start: e.target.value }))}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium">
@@ -321,66 +406,39 @@ export default function StrategyTesterPage() {
                 <input
                   type="date"
                   className="fx-input"
-                  value={btForm.end_date}
-                  onChange={(e) => setBtForm((f) => ({ ...f, end_date: e.target.value }))}
+                  value={btForm.end}
+                  onChange={(e) => setBtForm((f) => ({ ...f, end: e.target.value }))}
                 />
               </label>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                aria-pressed={btForm.side === "buy"}
-                onClick={() => setBtForm((f) => ({ ...f, side: "buy" }))}
-                className="fx-btn"
-                style={{
-                  background: btForm.side === "buy" ? "var(--good-bg)" : "var(--bg-subtle)",
-                  borderColor: btForm.side === "buy" ? "var(--good)" : "var(--line)",
-                  color: btForm.side === "buy" ? "var(--good)" : "var(--text-soft)",
-                }}
-              >
-                Buy (Long)
-              </button>
-              <button
-                type="button"
-                aria-pressed={btForm.side === "sell"}
-                onClick={() => setBtForm((f) => ({ ...f, side: "sell" }))}
-                className="fx-btn"
-                style={{
-                  background: btForm.side === "sell" ? "var(--bad-bg)" : "var(--bg-subtle)",
-                  borderColor: btForm.side === "sell" ? "var(--bad)" : "var(--line)",
-                  color: btForm.side === "sell" ? "var(--bad)" : "var(--text-soft)",
-                }}
-              >
-                Sell (Short)
-              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="flex flex-col gap-1 text-xs font-medium">
-                Hold Duration (bars)
+                Hold Bars
                 <input
                   type="number"
-                  min={2}
-                  max={80}
+                  min={1}
+                  max={200}
                   className="fx-input font-mono-num"
                   value={btForm.hold_bars}
                   onChange={(e) =>
-                    setBtForm((f) => ({ ...f, hold_bars: Math.max(2, Number(e.target.value) || 10) }))
+                    setBtForm((f) => ({ ...f, hold_bars: Math.max(1, Number(e.target.value) || 10) }))
                   }
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium">
-                Size (lots)
+                Notional Units
                 <input
                   type="number"
-                  step="0.05"
-                  min={0.01}
-                  max={5}
+                  step={1000}
+                  min={100}
                   className="fx-input font-mono-num"
-                  value={btForm.size_lots}
+                  value={btForm.position_size}
                   onChange={(e) =>
-                    setBtForm((f) => ({ ...f, size_lots: Math.max(0.01, Number(e.target.value) || 0.1) }))
+                    setBtForm((f) => ({
+                      ...f,
+                      position_size: Math.max(100, Number(e.target.value) || 10000),
+                    }))
                   }
                 />
               </label>
@@ -401,47 +459,59 @@ export default function StrategyTesterPage() {
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium">
-                SL (pips)
+                SL (%)
                 <input
                   type="number"
-                  min={5}
-                  max={500}
+                  step="0.25"
+                  min={0.1}
+                  max={25}
                   className="fx-input font-mono-num"
-                  value={btForm.stop_loss_pips}
+                  value={btForm.stop_loss_pct ?? 1.5}
                   onChange={(e) =>
-                    setBtForm((f) => ({ ...f, stop_loss_pips: Math.max(0, Number(e.target.value) || 0) }))
+                    setBtForm((f) => ({ ...f, stop_loss_pct: Math.max(0.1, Number(e.target.value) || 1) }))
                   }
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium">
-                TP (pips)
+                TP (%)
                 <input
                   type="number"
-                  min={5}
-                  max={1000}
+                  step="0.25"
+                  min={0.1}
+                  max={50}
                   className="fx-input font-mono-num"
-                  value={btForm.take_profit_pips}
+                  value={btForm.take_profit_pct ?? 3.0}
                   onChange={(e) =>
-                    setBtForm((f) => ({ ...f, take_profit_pips: Math.max(0, Number(e.target.value) || 0) }))
+                    setBtForm((f) => ({ ...f, take_profit_pct: Math.max(0.1, Number(e.target.value) || 2) }))
                   }
                 />
               </label>
             </div>
 
             <button type="submit" className="fx-btn fx-btn-primary mt-1 w-full">
-              Run Historical Replay
+              Run Historical Backtest
             </button>
+
+            {btResult && (
+              <p className="m-0 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
+                {btResult.execution_rule} {btResult.same_bar_rule}
+              </p>
+            )}
           </form>
 
-          {/* Replay Charts & Metrics */}
           <div className="flex min-w-0 flex-col gap-5">
+            {btError && (
+              <div role="alert" className="fx-card p-4 text-sm" style={{ color: "var(--bad)" }}>
+                {btError}
+              </div>
+            )}
+
             {btResult && (
               <>
-                {/* Summary KPIs */}
                 <div className="fx-kpi-grid">
                   <div className="fx-card p-3.5">
                     <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      Net P&amp;L (after spread)
+                      Net P&amp;L (after costs)
                     </div>
                     <div
                       className="font-mono-num mt-1 text-xl font-bold"
@@ -450,18 +520,18 @@ export default function StrategyTesterPage() {
                       {formatUsd(btResult.summary.net_pnl, true)}
                     </div>
                     <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
-                      {formatPips(btResult.trade.pips)} · Spread {formatUsd(btResult.trade.spread_cost)}
+                      Return {formatPct(btResult.summary.total_return_pct)}
                     </div>
                   </div>
                   <div className="fx-card p-3.5">
                     <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      Ending Equity
+                      Final Equity
                     </div>
                     <div className="font-mono-num mt-1 text-xl font-bold">
-                      {formatUsd(btResult.summary.ending_equity)}
+                      {formatUsd(btResult.summary.final_equity)}
                     </div>
                     <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
-                      Return {formatPct(btResult.summary.return_pct)}
+                      Exposure {btResult.summary.exposure_pct.toFixed(1)}%
                     </div>
                   </div>
                   <div className="fx-card p-3.5">
@@ -469,37 +539,38 @@ export default function StrategyTesterPage() {
                       Max Drawdown
                     </div>
                     <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--bad)" }}>
-                      -{btResult.summary.max_drawdown_pct.toFixed(2)}%
+                      -{Math.abs(btResult.summary.max_drawdown_pct).toFixed(2)}%
                     </div>
                     <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
-                      Margin {formatUsd(btResult.summary.margin_used)}
+                      Margin calls: {btResult.summary.margin_call_events}
                     </div>
                   </div>
                   <div className="fx-card p-3.5">
                     <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      Exit Trigger
+                      Win Rate &amp; Trades
                     </div>
-                    <div className="mt-1 text-base font-bold uppercase">
-                      {btResult.summary.exit_reason.replace("_", " ")}
+                    <div className="font-mono-num mt-1 text-xl font-bold">
+                      {btResult.summary.win_rate_pct.toFixed(1)}%
                     </div>
                     <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
-                      Planned R:R {btResult.summary.risk_reward_planned}:1
+                      {btResult.summary.total_trades} trades · PF{" "}
+                      {btResult.summary.profit_factor !== null && btResult.summary.profit_factor !== undefined
+                        ? btResult.summary.profit_factor.toFixed(2)
+                        : "—"}
                     </div>
                   </div>
                 </div>
 
-                {/* Candlestick Replay Card */}
-                <section aria-label="Candlestick replay" className="fx-card flex flex-col gap-3 p-4">
+                {/* Candlestick Replay with Reusable Drawing Tools */}
+                <section aria-label="Candlestick replay with drawing tools" className="fx-card flex flex-col gap-3 p-4">
                   <div className="fx-card-toolbar">
                     <div>
                       <h2 className="m-0 text-base font-bold">
-                        {btResult.request.pair} ({btResult.request.timeframe}) ·{" "}
-                        {btResult.request.side.toUpperCase()} Replay
+                        {btResult.pair} ({btResult.interval}) · {btResult.strategy}
                       </h2>
                       <div className="font-mono-num text-xs" style={{ color: "var(--muted)" }}>
-                        Entry {formatRate(btResult.trade.entry_price, getDecimals(btResult.request.pair))} ·
-                        SL {formatRate(btResult.trade.stop_loss_price, getDecimals(btResult.request.pair))} ·
-                        TP {formatRate(btResult.trade.take_profit_price, getDecimals(btResult.request.pair))}
+                        Spread {btResult.cost_assumptions.spread_pips} pips · Slippage{" "}
+                        {btResult.cost_assumptions.slippage_pips} pips
                       </div>
                     </div>
 
@@ -507,10 +578,10 @@ export default function StrategyTesterPage() {
                       <button
                         type="button"
                         className="fx-btn px-2.5 py-1 text-xs"
-                        aria-label="Reset replay to entry bar"
+                        aria-label="Reset replay"
                         onClick={() => {
                           setIsPlaying(false);
-                          setReplayIndex(btResult.entry_index + 1);
+                          setReplayIndex(20);
                         }}
                       >
                         <RotateCcw size={13} aria-hidden="true" />
@@ -519,10 +590,10 @@ export default function StrategyTesterPage() {
                       <button
                         type="button"
                         className="fx-btn px-2.5 py-1 text-xs"
-                        aria-label="Step back one bar"
+                        aria-label="Step back"
                         onClick={() => {
                           setIsPlaying(false);
-                          setReplayIndex((i) => Math.max(btResult.entry_index + 1, i - 1));
+                          setReplayIndex((i) => Math.max(15, i - 1));
                         }}
                       >
                         <SkipBack size={13} aria-hidden="true" />
@@ -531,9 +602,7 @@ export default function StrategyTesterPage() {
                         type="button"
                         className="fx-btn fx-btn-primary px-3 py-1 text-xs"
                         onClick={() => {
-                          if (replayIndex >= btResult.candles.length) {
-                            setReplayIndex(btResult.entry_index + 1);
-                          }
+                          if (history && replayIndex >= history.bars.length) setReplayIndex(20);
                           setIsPlaying((p) => !p);
                         }}
                       >
@@ -552,35 +621,33 @@ export default function StrategyTesterPage() {
                       <button
                         type="button"
                         className="fx-btn px-2.5 py-1 text-xs"
-                        aria-label="Step forward one bar"
+                        aria-label="Step forward"
                         onClick={() => {
                           setIsPlaying(false);
-                          setReplayIndex((i) => Math.min(btResult.candles.length, i + 1));
+                          setReplayIndex((i) => Math.min(history?.bars.length ?? i, i + 1));
                         }}
                       >
                         <SkipForward size={13} aria-hidden="true" />
                       </button>
                       <span className="fx-badge font-mono-num">
-                        Bar {visibleCandles.length}/{btResult.candles.length}
+                        Bar {chartCandles.length}/{history?.bars.length ?? 0}
                       </span>
                     </div>
                   </div>
 
                   <CandlestickChart
-                    candles={visibleCandles}
-                    decimals={getDecimals(btResult.request.pair)}
-                    priceLines={replayPriceLines}
-                    height={330}
-                    ariaLabel={btResult.request.pair + " candlestick replay chart"}
+                    candles={chartCandles}
+                    decimals={decimalsForPair(btResult.pair)}
+                    priceLines={latestTradeLines}
+                    height={340}
+                    enableDrawing
+                    storageKey={"fx-draw:tester:" + btResult.pair + ":" + btResult.interval}
+                    ariaLabel={btResult.pair + " candlestick replay chart"}
                     summaryText={
-                      btResult.request.pair +
-                      " " +
-                      btResult.request.side +
-                      " replay from entry " +
-                      String(btResult.trade.entry_price) +
-                      " to exit " +
-                      String(btResult.trade.exit_price) +
-                      ", net P&L " +
+                      btResult.pair +
+                      " backtest with " +
+                      String(btResult.summary.total_trades) +
+                      " trades and net P&L " +
                       formatUsd(btResult.summary.net_pnl, true)
                     }
                   />
@@ -592,15 +659,10 @@ export default function StrategyTesterPage() {
                     <h3 className="m-0 mb-3 text-sm font-bold">Equity Curve (USD)</h3>
                     <div className="h-52 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={visibleEquity}>
+                        <AreaChart data={equitySeries}>
                           <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
-                          <XAxis dataKey="bar" stroke={chartColors.axis} fontSize={11} />
-                          <YAxis
-                            stroke={chartColors.axis}
-                            fontSize={11}
-                            domain={["auto", "auto"]}
-                            width={62}
-                          />
+                          <XAxis dataKey="date" stroke={chartColors.axis} fontSize={10} minTickGap={24} />
+                          <YAxis stroke={chartColors.axis} fontSize={11} domain={["auto", "auto"]} width={62} />
                           <Tooltip
                             contentStyle={{
                               background: chartColors.tooltipBg,
@@ -628,9 +690,9 @@ export default function StrategyTesterPage() {
                     <h3 className="m-0 mb-3 text-sm font-bold">Drawdown (%)</h3>
                     <div className="h-52 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={visibleEquity}>
+                        <AreaChart data={equitySeries}>
                           <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
-                          <XAxis dataKey="bar" stroke={chartColors.axis} fontSize={11} />
+                          <XAxis dataKey="date" stroke={chartColors.axis} fontSize={10} minTickGap={24} />
                           <YAxis stroke={chartColors.axis} fontSize={11} width={50} />
                           <Tooltip
                             contentStyle={{
@@ -662,266 +724,274 @@ export default function StrategyTesterPage() {
 
       {/* TAB 2: MONTE CARLO (SIMULATED) */}
       {tab === "montecarlo" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
-          <form
-            aria-label="Monte Carlo simulation parameters"
-            className="fx-card flex h-fit flex-col gap-3.5 p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void runMonteCarlo(mcForm);
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="m-0 text-sm font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-                Monte Carlo Inputs
-              </h2>
-              <span className="fx-badge fx-badge-info">SIMULATED</span>
-            </div>
+        <div className="flex flex-col gap-5">
+          <DisclaimerBanner
+            disclaimer={mcResult?.disclaimer ?? FALLBACK_DISCLAIMER}
+            simulationWarning={mcResult?.simulation_warning ?? FALLBACK_SIM_WARNING}
+          />
 
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              Pair / Metal
-              <select
-                className="fx-input"
-                value={mcForm.pair}
-                onChange={(e) => setMcForm((f) => ({ ...f, pair: e.target.value }))}
-              >
-                {POPULAR_PAIRS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
+            <form
+              aria-label="Monte Carlo simulation parameters"
+              className="fx-card flex h-fit flex-col gap-3.5 p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runMonteCarlo(mcForm);
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="m-0 text-sm font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+                  Monte Carlo Inputs
+                </h2>
+                <span className="fx-badge fx-badge-info">SIMULATED</span>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
               <label className="flex flex-col gap-1 text-xs font-medium">
-                Simulated Paths
-                <input
-                  type="number"
-                  min={100}
-                  max={2000}
-                  step={100}
-                  className="fx-input font-mono-num"
-                  value={mcForm.n_paths}
-                  onChange={(e) =>
-                    setMcForm((f) => ({ ...f, n_paths: Math.max(100, Number(e.target.value) || 500) }))
-                  }
-                />
+                Pair / Metal
+                <select
+                  className="fx-input"
+                  value={mcForm.pair}
+                  onChange={(e) => setMcForm((f) => ({ ...f, pair: e.target.value }))}
+                >
+                  {TESTER_PAIRS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                Horizon (bars)
-                <input
-                  type="number"
-                  min={5}
-                  max={100}
-                  className="fx-input font-mono-num"
-                  value={mcForm.horizon_bars}
-                  onChange={(e) =>
-                    setMcForm((f) => ({ ...f, horizon_bars: Math.max(5, Number(e.target.value) || 30) }))
-                  }
-                />
-              </label>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
               <label className="flex flex-col gap-1 text-xs font-medium">
-                Annual Vol (%)
-                <input
-                  type="number"
-                  step="0.5"
-                  min={1}
-                  max={60}
-                  className="fx-input font-mono-num"
-                  value={mcForm.annual_vol_pct}
+                Simulation Method
+                <select
+                  className="fx-input"
+                  value={mcForm.method}
                   onChange={(e) =>
-                    setMcForm((f) => ({ ...f, annual_vol_pct: Math.max(1, Number(e.target.value) || 9) }))
+                    setMcForm((f) => ({
+                      ...f,
+                      method: e.target.value as MonteCarloRequest["method"],
+                    }))
                   }
-                />
+                >
+                  <option value="block_bootstrap">Block Bootstrap (empirical)</option>
+                  <option value="gbm">Geometric Brownian Motion</option>
+                  <option value="garch_lite">GARCH-lite Volatility Clustering</option>
+                </select>
               </label>
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                Annual Drift (%)
-                <input
-                  type="number"
-                  step="0.5"
-                  min={-30}
-                  max={30}
-                  className="fx-input font-mono-num"
-                  value={mcForm.annual_drift_pct}
-                  onChange={(e) =>
-                    setMcForm((f) => ({ ...f, annual_drift_pct: Number(e.target.value) || 0 }))
-                  }
-                />
-              </label>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                SL (pips)
-                <input
-                  type="number"
-                  min={5}
-                  max={500}
-                  className="fx-input font-mono-num"
-                  value={mcForm.stop_loss_pips}
-                  onChange={(e) =>
-                    setMcForm((f) => ({ ...f, stop_loss_pips: Math.max(0, Number(e.target.value) || 0) }))
-                  }
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                TP (pips)
-                <input
-                  type="number"
-                  min={5}
-                  max={1000}
-                  className="fx-input font-mono-num"
-                  value={mcForm.take_profit_pips}
-                  onChange={(e) =>
-                    setMcForm((f) => ({ ...f, take_profit_pips: Math.max(0, Number(e.target.value) || 0) }))
-                  }
-                />
-              </label>
-            </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="flex flex-col gap-1 text-xs font-medium">
+                  Paths
+                  <input
+                    type="number"
+                    min={50}
+                    max={2000}
+                    step={50}
+                    className="fx-input font-mono-num"
+                    value={mcForm.num_paths}
+                    onChange={(e) =>
+                      setMcForm((f) => ({ ...f, num_paths: Math.max(50, Number(e.target.value) || 500) }))
+                    }
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium">
+                  Horizon (steps)
+                  <input
+                    type="number"
+                    min={5}
+                    max={120}
+                    className="fx-input font-mono-num"
+                    value={mcForm.horizon_steps}
+                    onChange={(e) =>
+                      setMcForm((f) => ({ ...f, horizon_steps: Math.max(5, Number(e.target.value) || 30) }))
+                    }
+                  />
+                </label>
+              </div>
 
-            <button type="submit" className="fx-btn fx-btn-primary mt-1 w-full">
-              Run Monte Carlo Paths
-            </button>
-          </form>
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="flex flex-col gap-1 text-xs font-medium">
+                  SL (%)
+                  <input
+                    type="number"
+                    step="0.25"
+                    min={0.1}
+                    className="fx-input font-mono-num"
+                    value={mcForm.stop_loss_pct ?? 1.5}
+                    onChange={(e) =>
+                      setMcForm((f) => ({ ...f, stop_loss_pct: Math.max(0.1, Number(e.target.value) || 1.5) }))
+                    }
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium">
+                  TP (%)
+                  <input
+                    type="number"
+                    step="0.25"
+                    min={0.1}
+                    className="fx-input font-mono-num"
+                    value={mcForm.take_profit_pct ?? 3.0}
+                    onChange={(e) =>
+                      setMcForm((f) => ({ ...f, take_profit_pct: Math.max(0.1, Number(e.target.value) || 3.0) }))
+                    }
+                  />
+                </label>
+              </div>
 
-          <div className="flex min-w-0 flex-col gap-5">
-            {mcResult && (
-              <>
-                <div className="fx-kpi-grid">
-                  <div className="fx-card p-3.5">
-                    <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      Probability of Loss
-                    </div>
-                    <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--bad)" }}>
-                      {mcResult.probability_of_loss_pct.toFixed(1)}%
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--dim)" }}>
-                      Across {mcResult.n_paths} simulated paths
-                    </div>
-                  </div>
-                  <div className="fx-card p-3.5">
-                    <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      Expected P&amp;L (Mean)
-                    </div>
-                    <div
-                      className="font-mono-num mt-1 text-xl font-bold"
-                      style={{ color: mcResult.expected_pnl >= 0 ? "var(--good)" : "var(--bad)" }}
-                    >
-                      {formatUsd(mcResult.expected_pnl, true)}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--dim)" }}>
-                      Median (P50): {formatUsd(mcResult.percentiles.p50, true)}
-                    </div>
-                  </div>
-                  <div className="fx-card p-3.5">
-                    <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      P5 Tail Downside
-                    </div>
-                    <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--bad)" }}>
-                      {formatUsd(mcResult.percentiles.p5, true)}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--dim)" }}>
-                      P25: {formatUsd(mcResult.percentiles.p25, true)}
-                    </div>
-                  </div>
-                  <div className="fx-card p-3.5">
-                    <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      P95 Upside
-                    </div>
-                    <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--good)" }}>
-                      {formatUsd(mcResult.percentiles.p95, true)}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--dim)" }}>
-                      P75: {formatUsd(mcResult.percentiles.p75, true)}
-                    </div>
-                  </div>
+              <button type="submit" className="fx-btn fx-btn-primary mt-1 w-full">
+                Run Monte Carlo Paths
+              </button>
+            </form>
+
+            <div className="flex min-w-0 flex-col gap-5">
+              {mcError && (
+                <div role="alert" className="fx-card p-4 text-sm" style={{ color: "var(--bad)" }}>
+                  {mcError}
                 </div>
+              )}
 
-                {/* Fan Chart */}
-                <section aria-label="Monte Carlo percentile fan chart" className="fx-card p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="m-0 text-sm font-bold">
-                      Simulated Equity Percentile Fan (P5 / P25 / P50 / P75 / P95)
-                    </h3>
-                    <span className="fx-badge fx-badge-info">SIMULATED · GBM + SL/TP</span>
+              {mcResult && (
+                <>
+                  <div className="fx-kpi-grid">
+                    <div className="fx-card p-3.5">
+                      <div className="text-xs" style={{ color: "var(--muted)" }}>
+                        Probability of Loss
+                      </div>
+                      <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--bad)" }}>
+                        {(100 - mcResult.prob_profit_pct).toFixed(1)}%
+                      </div>
+                      <div className="text-xs" style={{ color: "var(--dim)" }}>
+                        Profit prob: {mcResult.prob_profit_pct.toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="fx-card p-3.5">
+                      <div className="text-xs" style={{ color: "var(--muted)" }}>
+                        Mean / Median P&amp;L
+                      </div>
+                      <div
+                        className="font-mono-num mt-1 text-xl font-bold"
+                        style={{ color: mcResult.mean_pnl >= 0 ? "var(--good)" : "var(--bad)" }}
+                      >
+                        {formatUsd(mcResult.mean_pnl, true)}
+                      </div>
+                      <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
+                        Median: {formatUsd(mcResult.median_pnl, true)}
+                      </div>
+                    </div>
+                    <div className="fx-card p-3.5">
+                      <div className="text-xs" style={{ color: "var(--muted)" }}>
+                        95% VaR / CVaR
+                      </div>
+                      <div className="font-mono-num mt-1 text-xl font-bold" style={{ color: "var(--bad)" }}>
+                        -{formatUsd(Math.abs(mcResult.var_95))}
+                      </div>
+                      <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
+                        CVaR 95%: -{formatUsd(Math.abs(mcResult.cvar_95))}
+                      </div>
+                    </div>
+                    <div className="fx-card p-3.5">
+                      <div className="text-xs" style={{ color: "var(--muted)" }}>
+                        Stop / Target Hit
+                      </div>
+                      <div className="font-mono-num mt-1 text-lg font-bold">
+                        {mcResult.prob_hit_stop_pct.toFixed(0)}% / {mcResult.prob_hit_target_pct.toFixed(0)}%
+                      </div>
+                      <div className="text-xs" style={{ color: "var(--dim)" }}>
+                        Liquidation: {mcResult.prob_liquidation_pct.toFixed(1)}%
+                      </div>
+                    </div>
                   </div>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={mcResult.fan_series}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
-                        <XAxis dataKey="step" stroke={chartColors.axis} fontSize={11} />
-                        <YAxis stroke={chartColors.axis} fontSize={11} domain={["auto", "auto"]} width={64} />
-                        <Tooltip
-                          contentStyle={{
-                            background: chartColors.tooltipBg,
-                            border: "1px solid " + chartColors.tooltipBorder,
-                            borderRadius: 8,
-                            fontSize: 12,
-                          }}
-                        />
-                        <ReferenceLine y={mcResult.initial_capital} stroke={chartColors.axis} strokeDasharray="4 4" />
-                        <Line type="monotone" dataKey="p95" name="P95" stroke={chartColors.good} strokeDasharray="4 3" dot={false} strokeWidth={1.6} isAnimationActive={false} />
-                        <Line type="monotone" dataKey="p75" name="P75" stroke={chartColors.info} dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                        <Line type="monotone" dataKey="p50" name="P50 (Median)" stroke={chartColors.accent} dot={false} strokeWidth={2.5} isAnimationActive={false} />
-                        <Line type="monotone" dataKey="p25" name="P25" stroke={chartColors.warn} dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                        <Line type="monotone" dataKey="p5" name="P5" stroke={chartColors.bad} strokeDasharray="4 3" dot={false} strokeWidth={1.6} isAnimationActive={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </section>
 
-                {/* Histogram */}
-                <section aria-label="Simulated P&L distribution histogram" className="fx-card p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="m-0 text-sm font-bold">Terminal P&amp;L Distribution Histogram</h3>
-                    <span className="text-xs" style={{ color: "var(--muted)" }}>
-                      Red = Loss bins · Green = Gain bins
-                    </span>
-                  </div>
-                  <div className="h-56 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={mcResult.histogram}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
-                        <XAxis dataKey="label" stroke={chartColors.axis} fontSize={10} interval={1} />
-                        <YAxis stroke={chartColors.axis} fontSize={11} width={40} />
-                        <Tooltip
-                          contentStyle={{
-                            background: chartColors.tooltipBg,
-                            border: "1px solid " + chartColors.tooltipBorder,
-                            borderRadius: 8,
-                            fontSize: 12,
-                          }}
-                        />
-                        <Bar dataKey="count" name="Paths" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                          {mcResult.histogram.map((bin, idx) => (
-                            <Cell
-                              key={idx}
-                              fill={bin.isLoss ? chartColors.bad : chartColors.good}
-                              fillOpacity={0.85}
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </section>
-              </>
-            )}
+                  {/* Fan Chart */}
+                  <section aria-label="Monte Carlo percentile fan chart" className="fx-card p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="m-0 text-sm font-bold">
+                        Simulated Price Percentile Fan (P5 / P25 / P50 / P75 / P95)
+                      </h3>
+                      <span className="fx-badge fx-badge-info">
+                        SIMULATED · {mcResult.method} · {mcResult.num_paths} paths
+                      </span>
+                    </div>
+                    <div className="h-64 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={mcResult.fan_chart}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                          <XAxis dataKey="step" stroke={chartColors.axis} fontSize={11} />
+                          <YAxis stroke={chartColors.axis} fontSize={11} domain={["auto", "auto"]} width={64} />
+                          <Tooltip
+                            contentStyle={{
+                              background: chartColors.tooltipBg,
+                              border: "1px solid " + chartColors.tooltipBorder,
+                              borderRadius: 8,
+                              fontSize: 12,
+                            }}
+                          />
+                          <ReferenceLine y={mcResult.start_price} stroke={chartColors.axis} strokeDasharray="4 4" />
+                          <Line type="monotone" dataKey="p95" name="P95" stroke={chartColors.good} strokeDasharray="4 3" dot={false} strokeWidth={1.6} isAnimationActive={false} />
+                          <Line type="monotone" dataKey="p75" name="P75" stroke={chartColors.info} dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                          <Line type="monotone" dataKey="p50" name="P50 (Median)" stroke={chartColors.accent} dot={false} strokeWidth={2.5} isAnimationActive={false} />
+                          <Line type="monotone" dataKey="p25" name="P25" stroke={chartColors.warn} dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                          <Line type="monotone" dataKey="p5" name="P5" stroke={chartColors.bad} strokeDasharray="4 3" dot={false} strokeWidth={1.6} isAnimationActive={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </section>
+
+                  {/* P&L Histogram */}
+                  <section aria-label="Simulated P&L distribution histogram" className="fx-card p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="m-0 text-sm font-bold">Terminal P&amp;L Distribution Histogram</h3>
+                      <span className="text-xs" style={{ color: "var(--muted)" }}>
+                        Red = Loss bins · Green = Gain bins
+                      </span>
+                    </div>
+                    <div className="h-56 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={mcHistogram}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                          <XAxis dataKey="label" stroke={chartColors.axis} fontSize={10} interval={1} />
+                          <YAxis stroke={chartColors.axis} fontSize={11} width={40} />
+                          <Tooltip
+                            contentStyle={{
+                              background: chartColors.tooltipBg,
+                              border: "1px solid " + chartColors.tooltipBorder,
+                              borderRadius: 8,
+                              fontSize: 12,
+                            }}
+                          />
+                          <Bar dataKey="count" name="Paths" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                            {mcHistogram.map((bin, idx) => (
+                              <Cell
+                                key={idx}
+                                fill={bin.isLoss ? chartColors.bad : chartColors.good}
+                                fillOpacity={0.85}
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </section>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* TAB 3: FUTURE / PAPER TRADING (SIMULATED) */}
+      {/* TAB 3: FUTURE · PAPER TRADING */}
       {tab === "paper" && paper && (
         <div className="flex flex-col gap-5">
+          {paperError && (
+            <div role="alert" className="fx-card p-4 text-sm" style={{ color: "var(--bad)" }}>
+              {paperError}
+            </div>
+          )}
+
           <div className="fx-kpi-grid">
             <div className="fx-card p-3.5">
               <div className="text-xs" style={{ color: "var(--muted)" }}>
-                Simulated Equity
+                Paper Equity
               </div>
               <div className="font-mono-num mt-1 text-xl font-bold">{formatUsd(paper.equity)}</div>
               <div className="text-xs" style={{ color: "var(--dim)" }}>
@@ -930,11 +1000,11 @@ export default function StrategyTesterPage() {
             </div>
             <div className="fx-card p-3.5">
               <div className="text-xs" style={{ color: "var(--muted)" }}>
-                Cash Balance
+                Cash / Free Margin
               </div>
-              <div className="font-mono-num mt-1 text-xl font-bold">{formatUsd(paper.balance)}</div>
-              <div className="text-xs" style={{ color: "var(--dim)" }}>
-                Tick #{paper.tick_index}
+              <div className="font-mono-num mt-1 text-xl font-bold">{formatUsd(paper.cash_balance)}</div>
+              <div className="font-mono-num text-xs" style={{ color: "var(--dim)" }}>
+                Free margin {formatUsd(paper.free_margin)}
               </div>
             </div>
             <div className="fx-card p-3.5">
@@ -968,28 +1038,32 @@ export default function StrategyTesterPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
-            {/* Paper Order Ticket */}
             <form
               aria-label="Open paper position"
               className="fx-card flex h-fit flex-col gap-3.5 p-4"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const updated = await apiClient.openPaperPosition({
-                  pair: paperPair,
-                  side: paperSide,
-                  size_lots: paperSize,
-                  leverage: paperLeverage,
-                  stop_loss_pips: paperSl,
-                  take_profit_pips: paperTp,
-                });
-                setPaper(updated);
+                setPaperError(null);
+                try {
+                  const updated = await apiClient.openPaperPosition({
+                    account_id: "default",
+                    pair: paperPair,
+                    direction: paperDir,
+                    units: paperUnits,
+                    leverage: paperLev,
+                    note: paperNote,
+                  });
+                  setPaper(updated);
+                } catch (err) {
+                  setPaperError(err instanceof Error ? err.message : "Could not open position.");
+                }
               }}
             >
               <div className="flex items-center justify-between">
                 <h2 className="m-0 text-sm font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
                   Paper Ticket
                 </h2>
-                <span className="fx-badge fx-badge-info">SIMULATED</span>
+                <span className="fx-badge fx-badge-info">PAPER ONLY</span>
               </div>
 
               <label className="flex flex-col gap-1 text-xs font-medium">
@@ -999,7 +1073,7 @@ export default function StrategyTesterPage() {
                   value={paperPair}
                   onChange={(e) => setPaperPair(e.target.value)}
                 >
-                  {POPULAR_PAIRS.map((p) => (
+                  {TESTER_PAIRS.map((p) => (
                     <option key={p} value={p}>
                       {p}
                     </option>
@@ -1010,43 +1084,42 @@ export default function StrategyTesterPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setPaperSide("buy")}
-                  aria-pressed={paperSide === "buy"}
+                  onClick={() => setPaperDir("long")}
+                  aria-pressed={paperDir === "long"}
                   className="fx-btn"
                   style={{
-                    background: paperSide === "buy" ? "var(--good-bg)" : "var(--bg-subtle)",
-                    borderColor: paperSide === "buy" ? "var(--good)" : "var(--line)",
-                    color: paperSide === "buy" ? "var(--good)" : "var(--text-soft)",
+                    background: paperDir === "long" ? "var(--good-bg)" : "var(--bg-subtle)",
+                    borderColor: paperDir === "long" ? "var(--good)" : "var(--line)",
+                    color: paperDir === "long" ? "var(--good)" : "var(--text-soft)",
                   }}
                 >
-                  Buy
+                  Long (Buy)
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPaperSide("sell")}
-                  aria-pressed={paperSide === "sell"}
+                  onClick={() => setPaperDir("short")}
+                  aria-pressed={paperDir === "short"}
                   className="fx-btn"
                   style={{
-                    background: paperSide === "sell" ? "var(--bad-bg)" : "var(--bg-subtle)",
-                    borderColor: paperSide === "sell" ? "var(--bad)" : "var(--line)",
-                    color: paperSide === "sell" ? "var(--bad)" : "var(--text-soft)",
+                    background: paperDir === "short" ? "var(--bad-bg)" : "var(--bg-subtle)",
+                    borderColor: paperDir === "short" ? "var(--bad)" : "var(--line)",
+                    color: paperDir === "short" ? "var(--bad)" : "var(--text-soft)",
                   }}
                 >
-                  Sell
+                  Short (Sell)
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-xs font-medium">
-                  Size (lots)
+                  Units
                   <input
                     type="number"
-                    step="0.05"
-                    min={0.01}
-                    max={5}
+                    step={500}
+                    min={1}
                     className="fx-input font-mono-num"
-                    value={paperSize}
-                    onChange={(e) => setPaperSize(Math.max(0.01, Number(e.target.value) || 0.1))}
+                    value={paperUnits}
+                    onChange={(e) => setPaperUnits(Math.max(1, Number(e.target.value) || 1000))}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-medium">
@@ -1056,53 +1129,40 @@ export default function StrategyTesterPage() {
                     min={1}
                     max={100}
                     className="fx-input font-mono-num"
-                    value={paperLeverage}
-                    onChange={(e) => setPaperLeverage(Math.max(1, Number(e.target.value) || 20))}
+                    value={paperLev}
+                    onChange={(e) => setPaperLev(Math.max(1, Number(e.target.value) || 10))}
                   />
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-1 text-xs font-medium">
-                  SL (pips)
-                  <input
-                    type="number"
-                    min={0}
-                    className="fx-input font-mono-num"
-                    value={paperSl}
-                    onChange={(e) => setPaperSl(Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-medium">
-                  TP (pips)
-                  <input
-                    type="number"
-                    min={0}
-                    className="fx-input font-mono-num"
-                    value={paperTp}
-                    onChange={(e) => setPaperTp(Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </label>
-              </div>
+              <label className="flex flex-col gap-1 text-xs font-medium">
+                Journal Note
+                <input
+                  type="text"
+                  className="fx-input"
+                  value={paperNote}
+                  onChange={(e) => setPaperNote(e.target.value)}
+                  placeholder="Why this setup?"
+                />
+              </label>
 
               <button type="submit" className="fx-btn fx-btn-primary w-full">
                 <TrendingUp size={15} aria-hidden="true" />
                 Open Paper Position
               </button>
 
-              <div className="flex gap-2 pt-1">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   className="fx-btn flex-1 text-xs"
-                  onClick={async () => setPaper(await apiClient.advancePaperTick())}
+                  onClick={async () => setPaper(await apiClient.getPaperPortfolio())}
                 >
-                  <FastForward size={13} aria-hidden="true" />
-                  Next Tick
+                  Refresh Live Marks
                 </button>
                 <button
                   type="button"
                   className="fx-btn text-xs"
-                  onClick={async () => setPaper(await apiClient.resetPaperSession())}
+                  onClick={async () => setPaper(await apiClient.resetPaperAccount())}
                 >
                   <RotateCcw size={13} aria-hidden="true" />
                   Reset
@@ -1110,7 +1170,6 @@ export default function StrategyTesterPage() {
               </div>
             </form>
 
-            {/* Open Positions & Closed Log */}
             <div className="flex min-w-0 flex-col gap-5">
               <section aria-label="Open paper positions" className="fx-card overflow-hidden">
                 <div className="border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
@@ -1122,7 +1181,7 @@ export default function StrategyTesterPage() {
                       <tr style={{ background: "var(--bg-subtle)", color: "var(--muted)" }}>
                         <th className="px-3 py-2 font-semibold">Pair</th>
                         <th className="px-3 py-2 font-semibold">Side</th>
-                        <th className="px-3 py-2 text-right font-semibold">Size</th>
+                        <th className="px-3 py-2 text-right font-semibold">Units</th>
                         <th className="px-3 py-2 text-right font-semibold">Entry</th>
                         <th className="px-3 py-2 text-right font-semibold">Mark</th>
                         <th className="px-3 py-2 text-right font-semibold">Unrealized</th>
@@ -1131,19 +1190,19 @@ export default function StrategyTesterPage() {
                     </thead>
                     <tbody>
                       {paper.open_positions.map((pos) => (
-                        <tr key={pos.id} className="border-t" style={{ borderColor: "var(--line)" }}>
+                        <tr key={pos.position_id} className="border-t" style={{ borderColor: "var(--line)" }}>
                           <td className="font-mono-num px-3 py-2.5 font-bold">{pos.pair}</td>
                           <td className="px-3 py-2.5">
-                            <span className={pos.side === "buy" ? "fx-badge fx-badge-good uppercase" : "fx-badge fx-badge-bad uppercase"}>
-                              {pos.side}
+                            <span className={pos.direction === "long" ? "fx-badge fx-badge-good uppercase" : "fx-badge fx-badge-bad uppercase"}>
+                              {pos.direction}
                             </span>
                           </td>
-                          <td className="font-mono-num px-3 py-2.5 text-right">{pos.size_lots.toFixed(2)}</td>
+                          <td className="font-mono-num px-3 py-2.5 text-right">{pos.units.toLocaleString()}</td>
                           <td className="font-mono-num px-3 py-2.5 text-right">
-                            {formatRate(pos.entry_price, getDecimals(pos.pair))}
+                            {formatRate(pos.entry_price, decimalsForPair(pos.pair))}
                           </td>
                           <td className="font-mono-num px-3 py-2.5 text-right">
-                            {formatRate(pos.current_price, getDecimals(pos.pair))}
+                            {formatRate(pos.current_price, decimalsForPair(pos.pair))}
                           </td>
                           <td
                             className="font-mono-num px-3 py-2.5 text-right font-semibold"
@@ -1155,7 +1214,7 @@ export default function StrategyTesterPage() {
                             <button
                               type="button"
                               className="fx-btn px-2.5 py-1 text-xs"
-                              onClick={async () => setPaper(await apiClient.closePaperPosition(pos.id))}
+                              onClick={async () => setPaper(await apiClient.closePaperPosition(pos.position_id))}
                             >
                               Close
                             </button>
@@ -1165,7 +1224,7 @@ export default function StrategyTesterPage() {
                       {paper.open_positions.length === 0 && (
                         <tr>
                           <td colSpan={7} className="px-4 py-6 text-center text-xs" style={{ color: "var(--muted)" }}>
-                            No open paper positions. Use the ticket to open a simulated trade.
+                            No open paper positions. Use the ticket to open a simulated trade marked to live rates.
                           </td>
                         </tr>
                       )}
@@ -1185,20 +1244,20 @@ export default function StrategyTesterPage() {
                         <th className="px-3 py-2 font-semibold">Pair</th>
                         <th className="px-3 py-2 font-semibold">Side</th>
                         <th className="px-3 py-2 text-right font-semibold">Entry → Exit</th>
-                        <th className="px-3 py-2 text-right font-semibold">Pips</th>
+                        <th className="px-3 py-2 text-right font-semibold">Return</th>
                         <th className="px-3 py-2 text-right font-semibold">Realized P&amp;L</th>
                       </tr>
                     </thead>
                     <tbody>
                       {paper.closed_trades.map((tr) => (
-                        <tr key={tr.id} className="border-t" style={{ borderColor: "var(--line)" }}>
+                        <tr key={tr.position_id} className="border-t" style={{ borderColor: "var(--line)" }}>
                           <td className="font-mono-num px-3 py-2 font-bold">{tr.pair}</td>
-                          <td className="px-3 py-2 uppercase">{tr.side}</td>
+                          <td className="px-3 py-2 uppercase">{tr.direction}</td>
                           <td className="font-mono-num px-3 py-2 text-right">
-                            {formatRate(tr.entry_price, getDecimals(tr.pair))} →{" "}
-                            {formatRate(tr.exit_price, getDecimals(tr.pair))}
+                            {formatRate(tr.entry_price, decimalsForPair(tr.pair))} →{" "}
+                            {formatRate(tr.exit_price, decimalsForPair(tr.pair))}
                           </td>
-                          <td className="font-mono-num px-3 py-2 text-right">{formatPips(tr.pips)}</td>
+                          <td className="font-mono-num px-3 py-2 text-right">{formatPct(tr.return_pct)}</td>
                           <td
                             className="font-mono-num px-3 py-2 text-right font-semibold"
                             style={{ color: tr.realized_pnl >= 0 ? "var(--good)" : "var(--bad)" }}
@@ -1215,8 +1274,6 @@ export default function StrategyTesterPage() {
           </div>
         </div>
       )}
-
-      <DisclaimerBanner text={DISCLAIMER_TEXT} />
     </div>
   );
 }

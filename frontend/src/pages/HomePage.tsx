@@ -4,28 +4,29 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   CandlestickChart,
   CheckCircle2,
+  Globe2,
   ShieldAlert,
   Sparkles,
   Target,
 } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { LatestRatesResponse, RateQuote } from "../api/types";
-import { Sparkline } from "../components/charts/Sparkline";
 import { ProvenanceBar } from "../components/ui/ProvenanceBar";
-import { formatPct, formatRate } from "../lib/format";
+import { formatRate } from "../lib/format";
 
-const FEATURED_SYMBOLS = ["EURUSD", "USDJPY", "XAUUSD", "XAGUSD"];
+const FEATURED_SYMBOLS = ["EUR", "GBP", "JPY", "XAU", "XAG", "XPT"];
 
 const MODULES = [
   {
     to: "/rates",
     icon: Activity,
     title: "Live Rates Board",
-    badge: "30 pairs + metals",
+    badge: "168 instruments + metals",
     description:
-      "Track USD against major and emerging world currencies plus Gold, Silver, and Platinum with spreads, sparklines, and persistent favorites.",
+      "Search USD against world currencies plus spot Gold, Silver, and Platinum with persistent favorites, asset-class filters, and delay provenance.",
   },
   {
     to: "/tester",
@@ -33,25 +34,31 @@ const MODULES = [
     title: "Strategy Tester & Monte Carlo",
     badge: "Replay + Simulated",
     description:
-      "Replay historical OHLC setups with spread costs, leverage, and SL/TP levels, then stress-test tail risk with Monte Carlo paths and paper trading.",
+      "Run no-lookahead historical strategy backtests with spread & slippage costs, inspect Monte Carlo VaR/CVaR fan charts, and practice forward paper trading.",
   },
   {
     to: "/practice",
     icon: Target,
     title: "Chart-Reading Practice Game",
-    badge: "Hidden-future drills",
+    badge: "Zero-leakage + Drawing tools",
     description:
-      "Hide future candles, commit to a direction and evidence checklist, reveal the outcome, and measure which cues actually improve your hit rate.",
+      "Annotate blind charts with trendlines, zones, Fibonacci retracements, and a predicted path, commit your evidence checklist, and track calibration.",
   },
   {
     to: "/learn",
     icon: BookOpen,
-    title: "Learning Library",
+    title: "Learning Library & Market Drivers",
     badge: "Structured guides",
     description:
-      "Clear, honest reference guides on pips, leverage, risk of ruin, candlestick structure, macro drivers, and disciplined trading psychology.",
+      "Read honest guides on FX mechanics, risk of ruin, position sizing, candlestick structure, macro market drivers, and economic calendars.",
   },
 ];
+
+function decimalsForQuote(q: RateQuote): number {
+  if (q.asset_class === "metal") return 2;
+  if (q.rate >= 50) return 2;
+  return 4;
+}
 
 export default function HomePage() {
   const [rates, setRates] = useState<LatestRatesResponse | null>(null);
@@ -59,7 +66,7 @@ export default function HomePage() {
   useEffect(() => {
     let active = true;
     apiClient
-      .getLatestRates("USD")
+      .getLatestRates({ base: "USD", symbols: FEATURED_SYMBOLS })
       .then((res) => {
         if (active) setRates(res);
       })
@@ -69,11 +76,7 @@ export default function HomePage() {
     };
   }, []);
 
-  const featured: RateQuote[] = rates
-    ? FEATURED_SYMBOLS.map((sym) => rates.quotes.find((q) => q.symbol === sym)).filter(
-        (q): q is RateQuote => Boolean(q)
-      )
-    : [];
+  const featured = (rates?.quotes ?? []).slice(0, 6);
 
   return (
     <div className="flex flex-col gap-8">
@@ -108,8 +111,9 @@ export default function HomePage() {
             style={{ fontSize: "var(--text-lede)", color: "var(--text-soft)" }}
           >
             A transparent forex and precious-metals workbench for students and developing traders.
-            Inspect delayed market rates, replay cost-aware strategies with realistic spreads and
-            leverage, inspect Monte Carlo tail risk, and train chart reading with blind reveals.
+            Inspect delayed market rates, replay no-lookahead strategies with realistic spreads and
+            leverage, inspect Monte Carlo tail risk, and train chart reading with blind reveals and
+            interactive drawing tools.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -140,50 +144,35 @@ export default function HomePage() {
             className="text-xs font-semibold no-underline hover:underline"
             style={{ color: "var(--accent)" }}
           >
-            View all {rates?.quotes.length ?? 30} pairs &amp; metals →
+            View all rates &amp; 168 instruments →
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {featured.map((q) => {
-            const pos = q.change_24h_pct >= 0;
-            return (
-              <Link
-                key={q.symbol}
-                to={"/tester?pair=" + q.symbol}
-                className="fx-card flex flex-col gap-2 p-4 no-underline transition-colors hover:border-[var(--accent)]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-mono-num text-sm font-bold" style={{ color: "var(--text)" }}>
-                      {q.symbol}
-                    </div>
-                    <div className="text-xs" style={{ color: "var(--muted)" }}>
-                      {q.name}
-                    </div>
-                  </div>
-                  <span className={pos ? "fx-badge fx-badge-good" : "fx-badge fx-badge-bad"}>
-                    {formatPct(q.change_24h_pct)}
-                  </span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {featured.map((q) => (
+            <Link
+              key={q.pair}
+              to={"/tester?pair=" + (q.asset_class === "metal" ? q.pair : q.quote + q.base)}
+              className="fx-card flex flex-col gap-2 p-4 no-underline transition-colors hover:border-[var(--accent)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono-num text-sm font-bold" style={{ color: "var(--text)" }}>
+                  {q.pair}
                 </div>
-                <div className="flex items-end justify-between gap-2 pt-1">
-                  <div>
-                    <div className="font-mono-num text-xl font-bold" style={{ color: "var(--text)" }}>
-                      {formatRate(q.rate, q.decimals)}
-                    </div>
-                    <div className="font-mono-num text-[11px]" style={{ color: "var(--dim)" }}>
-                      Spread {q.spread_pips.toFixed(1)} pips
-                    </div>
-                  </div>
-                  <Sparkline
-                    values={q.sparkline}
-                    positive={pos}
-                    label={q.symbol + " 24-hour trend sparkline"}
-                  />
+                <span className={q.asset_class === "metal" ? "fx-badge fx-badge-warn uppercase" : "fx-badge uppercase"}>
+                  {q.asset_class}
+                </span>
+              </div>
+              <div className="flex items-end justify-between gap-2 pt-1">
+                <div className="font-mono-num text-2xl font-bold" style={{ color: "var(--text)" }}>
+                  {formatRate(q.rate, decimalsForQuote(q))}
                 </div>
-              </Link>
-            );
-          })}
+                <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                  via {q.data_source}
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -230,6 +219,40 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Quick Macro Links */}
+      <section aria-label="Macro and calendar guides" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Link
+          to="/learn?category=Market+drivers"
+          className="fx-card-subtle flex items-center justify-between gap-3 p-4 no-underline transition-colors hover:border-[var(--accent)]"
+        >
+          <div className="flex items-center gap-3">
+            <Globe2 size={18} style={{ color: "var(--accent)" }} aria-hidden="true" />
+            <div>
+              <div className="text-sm font-bold">Market Drivers Guides</div>
+              <div className="text-xs" style={{ color: "var(--muted)" }}>
+                Central banks, carry, CPI, NFP, risk-on/off, and metals
+              </div>
+            </div>
+          </div>
+          <ArrowRight size={15} style={{ color: "var(--accent)" }} aria-hidden="true" />
+        </Link>
+        <Link
+          to="/learn/09-economic-calendar"
+          className="fx-card-subtle flex items-center justify-between gap-3 p-4 no-underline transition-colors hover:border-[var(--accent)]"
+        >
+          <div className="flex items-center gap-3">
+            <CalendarDays size={18} style={{ color: "var(--accent)" }} aria-hidden="true" />
+            <div>
+              <div className="text-sm font-bold">How to Read an Economic Calendar</div>
+              <div className="text-xs" style={{ color: "var(--muted)" }}>
+                Surprise vs consensus, revisions, and volatility around releases
+              </div>
+            </div>
+          </div>
+          <ArrowRight size={15} style={{ color: "var(--accent)" }} aria-hidden="true" />
+        </Link>
+      </section>
+
       {/* Honesty & Methodology Strip */}
       <section
         aria-labelledby="honesty-heading"
@@ -239,31 +262,31 @@ export default function HomePage() {
           <CheckCircle2 size={18} className="mt-0.5 shrink-0" style={{ color: "var(--good)" }} aria-hidden="true" />
           <div>
             <h2 id="honesty-heading" className="m-0 text-sm font-bold">
-              Cost-Aware &amp; Conservative
+              No-Lookahead &amp; Conservative
             </h2>
             <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-              Replays deduct typical bid-ask spreads and check stop-losses before take-profits when
-              both occur inside the same candle.
+              Signals computed on bar t close fill at bar t+1 open. Stop-losses trigger before
+              take-profits when both lie inside the same bar.
             </p>
           </div>
         </div>
         <div className="flex items-start gap-3">
           <ShieldAlert size={18} className="mt-0.5 shrink-0" style={{ color: "var(--warn)" }} aria-hidden="true" />
           <div>
-            <h3 className="m-0 text-sm font-bold">Clear Provenance Labels</h3>
+            <h3 className="m-0 text-sm font-bold">Explicit Delay &amp; Proxy Labels</h3>
             <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-              Every feed displays its data source, delay flag, and as-of timestamp. Monte Carlo and
-              paper trading are always marked SIMULATED.
+              Every feed displays its provider, delay note, and as-of timestamp. Futures-proxy
+              metals history and Monte Carlo paths are always labeled.
             </p>
           </div>
         </div>
         <div className="flex items-start gap-3">
           <Target size={18} className="mt-0.5 shrink-0" style={{ color: "var(--info)" }} aria-hidden="true" />
           <div>
-            <h3 className="m-0 text-sm font-bold">Evidence-Based Practice</h3>
+            <h3 className="m-0 text-sm font-bold">Zero-Leakage Practice Drills</h3>
             <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-              Blind chart reveals track accuracy per checklist cue so you can separate real
-              structural reads from hindsight bias.
+              Real dates are stripped until reveal. Annotate structure, draw a predicted path, and
+              measure calibration over dozens of rounds.
             </p>
           </div>
         </div>

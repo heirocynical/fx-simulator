@@ -1,7 +1,55 @@
-/**
- * Draft TypeScript types for the fx-simulator REST JSON API (/api).
- * Source of truth will be backend/openapi.json + CONTRACT.md once committed.
- */
+import type { components } from "./openapi.generated";
+
+export type MetaResponse = components["schemas"]["MetaResponse"];
+export type Instrument = components["schemas"]["Instrument"];
+export type InstrumentsResponse = components["schemas"]["InstrumentsResponse"];
+export type ProviderHealth = components["schemas"]["ProviderHealth"];
+export type ProvidersStatusResponse = components["schemas"]["ProvidersStatusResponse"];
+export type RateQuote = components["schemas"]["RateQuote"];
+export type LatestRatesResponse = components["schemas"]["LatestRatesResponse"];
+export type OHLCBar = components["schemas"]["OHLCBar"];
+export type IndicatorSeries = components["schemas"]["IndicatorSeries"];
+export type HistoryResponse = components["schemas"]["HistoryResponse"];
+export type CostAssumptions = components["schemas"]["CostAssumptions"];
+export type ManualEntry = components["schemas"]["ManualEntry"];
+export type BacktestRequest = components["schemas"]["BacktestRequest"];
+export type TradeRecord = components["schemas"]["TradeRecord"];
+export type EquityPoint = components["schemas"]["EquityPoint"];
+export type BacktestSummary = components["schemas"]["BacktestSummary"];
+export type BacktestResponse = components["schemas"]["BacktestResponse"];
+export type MonteCarloRequest = components["schemas"]["MonteCarloRequest"];
+export type FanChartPoint = components["schemas"]["FanChartPoint"];
+export type HistogramBin = components["schemas"]["HistogramBin"];
+export type MonteCarloResponse = components["schemas"]["MonteCarloResponse"];
+export type PaperOpenRequest = components["schemas"]["PaperOpenRequest"];
+export type PaperPosition = components["schemas"]["PaperPosition"];
+export type PaperClosedTrade = components["schemas"]["PaperClosedTrade"];
+export type PaperPortfolioResponse = components["schemas"]["PaperPortfolioResponse"];
+export type GameRoundRequest = components["schemas"]["GameRoundRequest"];
+export type AnonymousBar = components["schemas"]["AnonymousBar"];
+export type PatternDetection = components["schemas"]["PatternDetection"];
+export type GameHints = components["schemas"]["GameHints"];
+export type GameRoundResponse = components["schemas"]["GameRoundResponse"];
+export type GameRevealRequest = components["schemas"]["GameRevealRequest"];
+export type GameRevealResponse = components["schemas"]["GameRevealResponse"];
+export type GameStatsResponse = components["schemas"]["GameStatsResponse"];
+export type BreakdownStat = components["schemas"]["BreakdownStat"];
+export type CalibrationBucket = components["schemas"]["CalibrationBucket"];
+export type RecentGameRecord = components["schemas"]["RecentGameRecord"];
+
+// Treat category as optional on DocSummary / DocDetailResponse so UI works before & after Artemis's docs nav commit
+export type DocSummary = components["schemas"]["DocSummary"] & {
+  category?: string;
+};
+export type DocsListResponse = Omit<components["schemas"]["DocsListResponse"], "docs"> & {
+  docs: DocSummary[];
+};
+export type DocDetailResponse = components["schemas"]["DocDetailResponse"] & {
+  category?: string;
+};
+
+export type EvidenceItem = "trend" | "support_resistance" | "patterns" | "indicators";
+export type Timeframe = "1d" | "1h" | "15m" | "5m";
 
 export interface ProvenanceMeta {
   data_source: string;
@@ -9,374 +57,43 @@ export interface ProvenanceMeta {
   delay_note?: string;
   as_of: string;
   simulated?: boolean;
+  is_proxy?: boolean;
+  proxy_note?: string | null;
 }
 
-export type AssetClass = "major" | "cross" | "em" | "metal";
-export type Timeframe = "15m" | "1h" | "1d";
-export type TradeSide = "buy" | "sell";
-export type DirectionPrediction = "up" | "down";
-
-export interface MetaResponse extends ProvenanceMeta {
-  app_version: string;
-  environment: string;
-  disclaimer: string;
-}
-
-export interface Instrument {
-  symbol: string;
-  base: string;
-  quote: string;
-  name: string;
-  asset_class: AssetClass;
-  pip_size: number;
-  decimals: number;
-  contract_size: number;
-  typical_spread_pips: number;
-}
-
-export interface InstrumentsResponse extends ProvenanceMeta {
-  instruments: Instrument[];
-}
-
-export interface RateQuote {
-  symbol: string;
-  base: string;
-  quote: string;
-  name: string;
-  asset_class: AssetClass;
-  rate: number;
-  bid: number;
-  ask: number;
-  spread_pips: number;
-  change_24h_pct: number;
-  high_24h: number;
-  low_24h: number;
-  decimals: number;
-  sparkline: number[];
-}
-
-export interface LatestRatesResponse extends ProvenanceMeta {
-  base: string;
-  quotes: RateQuote[];
-}
-
-export interface OhlcCandle {
-  time: number;
-  iso: string;
+export interface ChartCandle {
+  time: number; // Unix seconds (real UTC or synthetic sequential for AnonymousBar)
   open: number;
   high: number;
   low: number;
   close: number;
-  volume?: number;
-}
-
-export interface HistoryResponse extends ProvenanceMeta {
-  pair: string;
-  timeframe: Timeframe;
-  candles: OhlcCandle[];
-}
-
-export interface ProviderStatus {
-  name: string;
-  status: "ok" | "degraded" | "offline" | "mock";
-  expected_delay_minutes: number;
-  note: string;
-}
-
-export interface ProvidersStatusResponse extends ProvenanceMeta {
-  providers: ProviderStatus[];
-}
-
-export interface BacktestRequest {
-  pair: string;
-  timeframe: Timeframe;
-  start_date: string;
-  end_date: string;
-  side: TradeSide;
-  hold_bars: number;
-  size_lots: number;
-  leverage: number;
-  stop_loss_pips: number;
-  take_profit_pips: number;
-  initial_capital: number;
-}
-
-export interface BacktestTrade {
-  pair: string;
-  side: TradeSide;
-  entry_time: number;
-  entry_iso: string;
-  entry_price: number;
-  exit_time: number;
-  exit_iso: string;
-  exit_price: number;
-  stop_loss_price: number;
-  take_profit_price: number;
-  exit_reason: "take_profit" | "stop_loss" | "hold_expired" | "margin_call";
-  pips: number;
-  gross_pnl: number;
-  spread_cost: number;
-  net_pnl: number;
-  roe_pct: number;
-  margin_used: number;
-}
-
-export interface EquityPoint {
-  bar: number;
-  time: number;
-  iso: string;
-  equity: number;
-  drawdown_pct: number;
-}
-
-export interface BacktestSummary {
-  initial_capital: number;
-  ending_equity: number;
-  net_pnl: number;
-  return_pct: number;
-  max_drawdown_pct: number;
-  margin_used: number;
-  risk_reward_planned: number;
-  exit_reason: BacktestTrade["exit_reason"];
-}
-
-export interface BacktestResponse extends ProvenanceMeta {
-  simulated: true;
-  request: BacktestRequest;
-  candles: OhlcCandle[];
-  entry_index: number;
-  exit_index: number;
-  trade: BacktestTrade;
-  equity_curve: EquityPoint[];
-  summary: BacktestSummary;
-}
-
-export interface MonteCarloRequest {
-  pair: string;
-  side: TradeSide;
-  size_lots: number;
-  leverage: number;
-  stop_loss_pips: number;
-  take_profit_pips: number;
-  initial_capital: number;
-  n_paths: number;
-  horizon_bars: number;
-  annual_vol_pct: number;
-  annual_drift_pct: number;
-  seed?: number;
-}
-
-export interface MonteCarloFanPoint {
-  step: number;
-  p5: number;
-  p25: number;
-  p50: number;
-  p75: number;
-  p95: number;
-}
-
-export interface HistogramBin {
-  label: string;
-  min: number;
-  max: number;
-  count: number;
-  isLoss: boolean;
-}
-
-export interface MonteCarloPercentiles {
-  p5: number;
-  p25: number;
-  p50: number;
-  p75: number;
-  p95: number;
-}
-
-export interface MonteCarloResponse extends ProvenanceMeta {
-  simulated: true;
-  pair: string;
-  n_paths: number;
-  horizon_bars: number;
-  initial_capital: number;
-  probability_of_loss_pct: number;
-  expected_pnl: number;
-  percentiles: MonteCarloPercentiles;
-  fan_series: MonteCarloFanPoint[];
-  histogram: HistogramBin[];
-}
-
-export interface PaperPosition {
-  id: string;
-  pair: string;
-  side: TradeSide;
-  size_lots: number;
-  leverage: number;
-  entry_price: number;
-  current_price: number;
-  stop_loss_price: number | null;
-  take_profit_price: number | null;
-  opened_at: string;
-  unrealized_pnl: number;
-  pips: number;
-}
-
-export interface PaperClosedTrade {
-  id: string;
-  pair: string;
-  side: TradeSide;
-  size_lots: number;
-  entry_price: number;
-  exit_price: number;
-  opened_at: string;
-  closed_at: string;
-  realized_pnl: number;
-  pips: number;
-}
-
-export interface PaperSessionResponse extends ProvenanceMeta {
-  simulated: true;
-  session_id: string;
-  starting_balance: number;
-  balance: number;
-  equity: number;
-  unrealized_pnl: number;
-  realized_pnl: number;
-  tick_index: number;
-  open_positions: PaperPosition[];
-  closed_trades: PaperClosedTrade[];
-}
-
-export interface OpenPaperPositionRequest {
-  pair: string;
-  side: TradeSide;
-  size_lots: number;
-  leverage: number;
-  stop_loss_pips?: number;
-  take_profit_pips?: number;
-}
-
-export interface ChecklistOption {
-  id: string;
-  label: string;
-  description: string;
-}
-
-export interface PracticeRoundResponse extends ProvenanceMeta {
-  simulated: true;
-  round_id: string;
-  pair: string;
-  timeframe: Timeframe;
-  cutoff_index: number;
-  hidden_count: number;
-  visible_candles: OhlcCandle[];
-  checklist_options: ChecklistOption[];
-  prompt: string;
-}
-
-export interface PracticeRevealRequest {
-  round_id: string;
-  direction: DirectionPrediction;
-  target_pips?: number;
-  checklist_ids: string[];
-}
-
-export interface PracticeRevealResponse extends ProvenanceMeta {
-  simulated: true;
-  round_id: string;
-  pair: string;
-  prediction: DirectionPrediction;
-  target_pips?: number;
-  checklist_ids: string[];
-  hidden_candles: OhlcCandle[];
-  cutoff_close: number;
-  reveal_close: number;
-  actual_direction: DirectionPrediction;
-  actual_move_pips: number;
-  is_correct: boolean;
-  target_hit: boolean;
-  score_delta: number;
-  feedback: string;
-}
-
-export interface PracticeHistoryEntry {
-  round_id: string;
-  pair: string;
-  timeframe: Timeframe;
-  timestamp: string;
-  prediction: DirectionPrediction;
-  actual_direction: DirectionPrediction;
-  actual_move_pips: number;
-  is_correct: boolean;
-  target_hit: boolean;
-  checklist_ids: string[];
-}
-
-export interface ChecklistStat {
-  id: string;
-  label: string;
-  attempts: number;
-  correct: number;
-  accuracy_pct: number;
-}
-
-export interface PracticeStatsResponse extends ProvenanceMeta {
-  simulated: true;
-  total_rounds: number;
-  correct_rounds: number;
-  accuracy_pct: number;
-  current_streak: number;
-  best_streak: number;
-  checklist_accuracy: ChecklistStat[];
-  history: PracticeHistoryEntry[];
-}
-
-export interface DocSummary {
-  slug: string;
-  title: string;
-  category: string;
-  summary: string;
-  reading_minutes: number;
-  order: number;
-}
-
-export interface DocsListResponse extends ProvenanceMeta {
-  docs: DocSummary[];
-}
-
-export interface DocDetailResponse extends ProvenanceMeta {
-  slug: string;
-  title: string;
-  category: string;
-  summary: string;
-  reading_minutes: number;
-  markdown: string;
+  volume?: number | null;
+  label?: string;
 }
 
 export interface FxApiClient {
   readonly mode: "mock" | "http";
   getMeta(): Promise<MetaResponse>;
   getInstruments(): Promise<InstrumentsResponse>;
-  getLatestRates(base?: string): Promise<LatestRatesResponse>;
+  getProvidersStatus(): Promise<ProvidersStatusResponse>;
+  getLatestRates(params?: { base?: string; symbols?: string[] }): Promise<LatestRatesResponse>;
   getHistory(params: {
     pair: string;
-    timeframe: Timeframe;
+    interval: Timeframe;
     start?: string;
     end?: string;
+    limit?: number;
+    include_indicators?: boolean;
   }): Promise<HistoryResponse>;
-  getProvidersStatus(): Promise<ProvidersStatusResponse>;
   runBacktest(req: BacktestRequest): Promise<BacktestResponse>;
   runMonteCarlo(req: MonteCarloRequest): Promise<MonteCarloResponse>;
-  getPaperSession(): Promise<PaperSessionResponse>;
-  openPaperPosition(req: OpenPaperPositionRequest): Promise<PaperSessionResponse>;
-  closePaperPosition(positionId: string): Promise<PaperSessionResponse>;
-  advancePaperTick(): Promise<PaperSessionResponse>;
-  resetPaperSession(): Promise<PaperSessionResponse>;
-  getGameRound(params?: {
-    pair?: string;
-    timeframe?: Timeframe;
-    roundNumber?: number;
-  }): Promise<PracticeRoundResponse>;
-  revealGameRound(req: PracticeRevealRequest): Promise<PracticeRevealResponse>;
-  getGameStats(): Promise<PracticeStatsResponse>;
+  getPaperPortfolio(accountId?: string): Promise<PaperPortfolioResponse>;
+  openPaperPosition(req: PaperOpenRequest): Promise<PaperPortfolioResponse>;
+  closePaperPosition(positionId: string, accountId?: string): Promise<PaperPortfolioResponse>;
+  resetPaperAccount(accountId?: string, startingBalance?: number): Promise<PaperPortfolioResponse>;
+  startGameRound(req: GameRoundRequest): Promise<GameRoundResponse>;
+  revealGameRound(req: GameRevealRequest): Promise<GameRevealResponse>;
+  getGameStats(userId?: string): Promise<GameStatsResponse>;
   listDocs(): Promise<DocsListResponse>;
   getDoc(slug: string): Promise<DocDetailResponse>;
 }

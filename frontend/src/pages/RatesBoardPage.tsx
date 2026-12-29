@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpDown, Search, Star } from "lucide-react";
+import { ArrowUpDown, Layers, Search, Star } from "lucide-react";
 import { apiClient } from "../api/client";
-import type { AssetClass, LatestRatesResponse, RateQuote } from "../api/types";
-import { Sparkline } from "../components/charts/Sparkline";
+import type { Instrument, LatestRatesResponse, RateQuote } from "../api/types";
 import { ProvenanceBar } from "../components/ui/ProvenanceBar";
-import { formatPct, formatRate } from "../lib/format";
+import { formatRate } from "../lib/format";
 
-const FAV_KEY = "fx-sim-favorites-v1";
-const DEFAULT_FAVS = ["EURUSD", "USDJPY", "XAUUSD", "XAGUSD"];
+const FAV_KEY = "fx-sim-favorites-v2";
+const DEFAULT_FAVS = ["USDEUR", "USDGBP", "USDJPY", "XAUUSD", "XAGUSD", "XPTUSD"];
 
-type FilterTab = "all" | "favorites" | AssetClass;
-type SortKey = "symbol" | "rate" | "change_24h_pct" | "spread_pips";
+// Request a broad set of world currencies + precious metals in one live /api/rates/latest call
+const BOARD_SYMBOLS = [
+  "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
+  "XAU", "XAG", "XPT",
+  "CNY", "HKD", "SGD", "INR", "MXN", "BRL", "ZAR",
+  "SEK", "NOK", "DKK", "PLN", "TRY", "KRW", "TWD",
+  "THB", "CZK", "HUF", "ILS", "AED", "SAR",
+];
+
+type FilterTab = "all" | "favorites" | "fx" | "metal";
+type SortKey = "pair" | "rate" | "asset_class";
 
 function loadFavorites(): string[] {
   try {
@@ -24,42 +32,59 @@ function loadFavorites(): string[] {
   }
 }
 
-const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "favorites", label: "Favorites" },
-  { id: "major", label: "G10 Majors" },
-  { id: "metal", label: "Metals (Au/Ag/Pt)" },
-  { id: "cross", label: "Crosses" },
-  { id: "em", label: "Emerging Markets" },
-];
+function decimalsFor(rate: number, assetClass: string): number {
+  if (assetClass === "metal") return 2;
+  if (rate >= 50) return 2;
+  return 4;
+}
+
+function testerPairFor(q: RateQuote): string {
+  if (q.asset_class === "metal") return q.pair;
+  if (["EUR", "GBP", "AUD", "NZD"].includes(q.quote)) return q.quote + "USD";
+  return q.pair;
+}
 
 export default function RatesBoardPage() {
   const [data, setData] = useState<LatestRatesResponse | null>(null);
+  const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("symbol");
+  const [sortKey, setSortKey] = useState<SortKey>("pair");
   const [sortAsc, setSortAsc] = useState(true);
   const [favorites, setFavorites] = useState<string[]>(loadFavorites);
 
   useEffect(() => {
     let active = true;
-    apiClient
-      .getLatestRates("USD")
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      apiClient.getLatestRates({ base: "USD", symbols: BOARD_SYMBOLS }),
+      apiClient.getInstruments(),
+    ])
+      .then(([ratesRes, instRes]) => {
+        if (!active) return;
+        setData(ratesRes);
+        setInstruments(instRes.instruments);
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Failed to load rates.");
+        if (active) setError(err instanceof Error ? err.message : "Failed to load live rates.");
       });
     return () => {
       active = false;
     };
   }, []);
 
-  const toggleFavorite = (symbol: string) => {
+  const instrumentMap = useMemo(() => {
+    const map = new Map<string, Instrument>();
+    for (const inst of instruments) {
+      map.set(inst.pair, inst);
+      map.set(inst.quote, inst);
+    }
+    return map;
+  }, [instruments]);
+
+  const toggleFavorite = (pair: string) => {
     setFavorites((prev) => {
-      const next = prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol];
+      const next = prev.includes(pair) ? prev.filter((s) => s !== pair) : [...prev, pair];
       try {
         localStorage.setItem(FAV_KEY, JSON.stringify(next));
       } catch {
@@ -74,7 +99,7 @@ export default function RatesBoardPage() {
       setSortAsc((v) => !v);
     } else {
       setSortKey(key);
-      setSortAsc(key === "symbol");
+      setSortAsc(key !== "rate");
     }
   };
 
@@ -82,23 +107,26 @@ export default function RatesBoardPage() {
     if (!data) return [];
     const q = query.trim().toLowerCase();
     const list = data.quotes.filter((item) => {
-      if (filter === "favorites" && !favorites.includes(item.symbol)) return false;
-      if (filter !== "all" && filter !== "favorites" && item.asset_class !== filter) return false;
+      if (filter === "favorites" && !favorites.includes(item.pair)) return false;
+      if ((filter === "fx" || filter === "metal") && item.asset_class !== filter) return false;
       if (!q) return true;
+      const inst = instrumentMap.get(item.pair) ?? instrumentMap.get(item.quote);
+      const name = inst?.name?.toLowerCase() ?? "";
       return (
-        item.symbol.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q) ||
+        item.pair.toLowerCase().includes(q) ||
         item.quote.toLowerCase().includes(q) ||
-        item.base.toLowerCase().includes(q)
+        item.base.toLowerCase().includes(q) ||
+        name.includes(q)
       );
     });
 
     return [...list].sort((a, b) => {
       const dir = sortAsc ? 1 : -1;
-      if (sortKey === "symbol") return a.symbol.localeCompare(b.symbol) * dir;
-      return (a[sortKey] - b[sortKey]) * dir;
+      if (sortKey === "pair") return a.pair.localeCompare(b.pair) * dir;
+      if (sortKey === "asset_class") return a.asset_class.localeCompare(b.asset_class) * dir;
+      return (a.rate - b.rate) * dir;
     });
-  }, [data, query, filter, favorites, sortKey, sortAsc]);
+  }, [data, query, filter, favorites, sortKey, sortAsc, instrumentMap]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -108,17 +136,17 @@ export default function RatesBoardPage() {
             Live Rates Board
           </h1>
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Base: USD · {data?.quotes.length ?? 0} instruments including Gold, Silver &amp; Platinum
+            Base: USD · Showing {data?.quotes.length ?? 0} live quotes ({instruments.length || 168} supported instruments)
           </span>
         </div>
         <p className="m-0 max-w-2xl text-sm" style={{ color: "var(--text-soft)" }}>
-          Search world currencies and spot precious metals, star favorites for quick access, and
-          launch any instrument directly into the Strategy Tester.
+          Indicative USD exchange rates across world currencies plus spot Gold (XAU), Silver (XAG),
+          and Platinum (XPT). Star favorites to keep them pinned locally.
         </p>
         <ProvenanceBar meta={data} />
       </header>
 
-      {/* Search & Category Filter Card */}
+      {/* Search & Category Filter */}
       <section aria-label="Filter rates" className="fx-card p-4">
         <div className="fx-card-toolbar">
           <div className="relative min-w-0 flex-1 sm:max-w-sm">
@@ -142,7 +170,14 @@ export default function RatesBoardPage() {
           </div>
 
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Asset class filter">
-            {FILTER_TABS.map((tab) => {
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "favorites", label: "Favorites (" + String(favorites.length) + ")" },
+                { id: "fx", label: "World FX" },
+                { id: "metal", label: "Metals (Au/Ag/Pt)" },
+              ] as const
+            ).map((tab) => {
               const active = filter === tab.id;
               return (
                 <button
@@ -158,7 +193,6 @@ export default function RatesBoardPage() {
                   }}
                 >
                   {tab.label}
-                  {tab.id === "favorites" ? " (" + favorites.length + ")" : ""}
                 </button>
               );
             })}
@@ -187,7 +221,7 @@ export default function RatesBoardPage() {
                 <th scope="col" className="px-3 py-3 font-semibold">
                   <button
                     type="button"
-                    onClick={() => handleSort("symbol")}
+                    onClick={() => handleSort("pair")}
                     className="inline-flex items-center gap-1 bg-transparent p-0 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "inherit", border: "none", cursor: "pointer" }}
                   >
@@ -202,37 +236,23 @@ export default function RatesBoardPage() {
                     className="inline-flex items-center gap-1 bg-transparent p-0 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "inherit", border: "none", cursor: "pointer" }}
                   >
-                    Mid Rate
+                    Rate
                     <ArrowUpDown size={12} aria-hidden="true" />
                   </button>
                 </th>
-                <th scope="col" className="hidden px-3 py-3 text-right font-semibold md:table-cell">
-                  Bid / Ask
-                </th>
-                <th scope="col" className="px-3 py-3 text-right font-semibold">
+                <th scope="col" className="hidden px-3 py-3 font-semibold sm:table-cell">
                   <button
                     type="button"
-                    onClick={() => handleSort("change_24h_pct")}
+                    onClick={() => handleSort("asset_class")}
                     className="inline-flex items-center gap-1 bg-transparent p-0 text-xs font-semibold uppercase tracking-wider"
                     style={{ color: "inherit", border: "none", cursor: "pointer" }}
                   >
-                    24h Change
+                    Class
                     <ArrowUpDown size={12} aria-hidden="true" />
                   </button>
                 </th>
-                <th scope="col" className="hidden px-3 py-3 text-right font-semibold sm:table-cell">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("spread_pips")}
-                    className="inline-flex items-center gap-1 bg-transparent p-0 text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: "inherit", border: "none", cursor: "pointer" }}
-                  >
-                    Spread
-                    <ArrowUpDown size={12} aria-hidden="true" />
-                  </button>
-                </th>
-                <th scope="col" className="hidden px-3 py-3 font-semibold lg:table-cell">
-                  24h Trend
+                <th scope="col" className="hidden px-3 py-3 font-semibold md:table-cell">
+                  Provider &amp; Status
                 </th>
                 <th scope="col" className="px-3 py-3 text-right font-semibold">
                   Action
@@ -241,19 +261,19 @@ export default function RatesBoardPage() {
             </thead>
             <tbody>
               {filteredQuotes.map((q) => {
-                const isFav = favorites.includes(q.symbol);
-                const pos = q.change_24h_pct >= 0;
+                const isFav = favorites.includes(q.pair);
+                const inst = instrumentMap.get(q.pair) ?? instrumentMap.get(q.quote);
                 return (
                   <tr
-                    key={q.symbol}
+                    key={q.pair}
                     className="border-b transition-colors hover:bg-[var(--hover-row)]"
                     style={{ borderColor: "var(--line)" }}
                   >
                     <td className="px-3 py-2.5">
                       <button
                         type="button"
-                        onClick={() => toggleFavorite(q.symbol)}
-                        aria-label={isFav ? "Remove " + q.symbol + " from favorites" : "Add " + q.symbol + " to favorites"}
+                        onClick={() => toggleFavorite(q.pair)}
+                        aria-label={isFav ? "Remove " + q.pair + " from favorites" : "Add " + q.pair + " to favorites"}
                         aria-pressed={isFav}
                         className="rounded p-1"
                         style={{
@@ -267,46 +287,40 @@ export default function RatesBoardPage() {
                       </button>
                     </td>
                     <td className="px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num font-bold">{q.symbol}</span>
-                        <span className="fx-badge hidden text-[10px] uppercase sm:inline-flex">
-                          {q.asset_class}
-                        </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-num font-bold">{q.pair}</span>
+                        {inst?.is_proxy && (
+                          <span
+                            className="fx-badge fx-badge-warn text-[10px]"
+                            title={inst.proxy_note ?? "Historical OHLC uses futures proxy"}
+                          >
+                            <Layers size={10} aria-hidden="true" />
+                            OHLC Proxy
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs" style={{ color: "var(--muted)" }}>
-                        {q.name}
+                        {inst?.name ?? q.base + " / " + q.quote}
                       </div>
                     </td>
                     <td className="font-mono-num px-3 py-2.5 text-right font-semibold">
-                      {formatRate(q.rate, q.decimals)}
+                      {formatRate(q.rate, decimalsFor(q.rate, q.asset_class))}
                     </td>
-                    <td
-                      className="font-mono-num hidden px-3 py-2.5 text-right text-xs md:table-cell"
-                      style={{ color: "var(--muted)" }}
-                    >
-                      {formatRate(q.bid, q.decimals)} / {formatRate(q.ask, q.decimals)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <span className={pos ? "fx-badge fx-badge-good font-mono-num" : "fx-badge fx-badge-bad font-mono-num"}>
-                        {formatPct(q.change_24h_pct)}
+                    <td className="hidden px-3 py-2.5 sm:table-cell">
+                      <span className={q.asset_class === "metal" ? "fx-badge fx-badge-warn uppercase" : "fx-badge uppercase"}>
+                        {q.asset_class}
                       </span>
                     </td>
-                    <td
-                      className="font-mono-num hidden px-3 py-2.5 text-right text-xs sm:table-cell"
-                      style={{ color: "var(--muted)" }}
-                    >
-                      {q.spread_pips.toFixed(1)} pips
-                    </td>
-                    <td className="hidden px-3 py-2.5 lg:table-cell">
-                      <Sparkline
-                        values={q.sparkline}
-                        positive={pos}
-                        label={q.symbol + " 24-hour sparkline"}
-                      />
+                    <td className="hidden px-3 py-2.5 text-xs md:table-cell" style={{ color: "var(--muted)" }}>
+                      <div className="font-mono-num">{q.data_source}</div>
+                      <div className="max-w-xs truncate text-[11px]" title={q.delay_note}>
+                        {q.delayed ? "Delayed · " : ""}
+                        {q.delay_note}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       <Link
-                        to={"/tester?pair=" + q.symbol}
+                        to={"/tester?pair=" + testerPairFor(q)}
                         className="fx-btn px-2.5 py-1 text-xs"
                       >
                         Test
@@ -318,7 +332,7 @@ export default function RatesBoardPage() {
 
               {filteredQuotes.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-sm" style={{ color: "var(--muted)" }}>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm" style={{ color: "var(--muted)" }}>
                     No instruments match your current filter.
                   </td>
                 </tr>

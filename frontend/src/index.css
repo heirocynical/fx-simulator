@@ -413,3 +413,54 @@ a {
     outline: 2px solid Highlight;
   }
 }
+
+
+.fx-prose .fx-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.15rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.fx-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.fx-prose thead th {
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-weight: 700;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+
+.fx-prose tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.fx-prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fx-prose tbody tr:hover {
+  background: var(--hover-row);
+}
+
+.fx-prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.fx-prose a:hover {
+  text-decoration-style: solid;
+}
