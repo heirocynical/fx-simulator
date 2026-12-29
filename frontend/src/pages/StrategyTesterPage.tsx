@@ -36,7 +36,9 @@ import type {
   PaperPortfolioResponse,
   Timeframe,
 } from "../api/types";
-import { CandlestickChart, type ChartNewsMarker, type PriceLevelLine } from "../components/charts/CandlestickChart";
+import { nearestBarTime } from "../lib/chartMarkers";
+import { defaultPositionSize, estimatedMargin, isMetalPair } from "../lib/backtestSizing";
+import { CandlestickChart, type ChartNewsMarker, type ChartTradeMarker, type PriceLevelLine } from "../components/charts/CandlestickChart";
 import { PairHeadlines } from "../components/news/PairHeadlines";
 import { filterNewsForPair } from "../lib/news";
 import { useNewsFeed } from "../lib/useNewsFeed";
@@ -82,7 +84,7 @@ export default function StrategyTesterPage() {
     strategy_params: { fast: 10, slow: 30 },
     manual_entries: [],
     hold_bars: 15,
-    position_size: 10000,
+    position_size: defaultPositionSize(initialPair),
     initial_capital: 10000,
     leverage: 10,
     stop_loss_pct: 1.5,
@@ -92,6 +94,8 @@ export default function StrategyTesterPage() {
   const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [btResult, setBtResult] = useState<BacktestResponse | null>(null);
   const [btError, setBtError] = useState<string | null>(null);
+  const [btExecuted, setBtExecuted] = useState<BacktestRequest | null>(null);
+  const [includeLowNews, setIncludeLowNews] = useState(false);
   const [replayIndex, setReplayIndex] = useState<number>(120);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
@@ -143,6 +147,7 @@ export default function StrategyTesterPage() {
       ]);
       setHistory(hist);
       setBtResult(bt);
+      setBtExecuted(req);
       setReplayIndex(hist.bars.length);
     } catch (err) {
       setBtError(err instanceof Error ? err.message : "Backtest failed.");
@@ -177,6 +182,7 @@ export default function StrategyTesterPage() {
         if (!active) return;
         setHistory(hist);
         setBtResult(bt);
+        setBtExecuted(btForm);
         setReplayIndex(hist.bars.length);
         setMcResult(mc);
         setPaper(pp);
@@ -244,6 +250,39 @@ export default function StrategyTesterPage() {
       { price: last.exit_price, title: "LAST EXIT", color: last.net_pnl >= 0 ? "#34d399" : "#fb7185", dashed: true },
     ];
   }, [btResult]);
+
+  const tradeMarkers: ChartTradeMarker[] = useMemo(() => {
+    if (!btResult) return [];
+    const times = chartCandles.map((c) => c.time);
+    return btResult.trades.flatMap((trade) => {
+      const out: ChartTradeMarker[] = [];
+      const entry = Math.floor(Date.parse(trade.entry_time) / 1000);
+      const exit = Math.floor(Date.parse(trade.exit_time) / 1000);
+      // Keep replay free of future trades.
+      const last = times[times.length - 1];
+      if (last !== undefined && entry <= last && nearestBarTime(times, entry) !== null) {
+        out.push({
+          time: entry,
+          kind: "entry",
+          direction: trade.direction,
+          text: (trade.direction === "long" ? "Long " : "Short ") + "#" + String(trade.trade_id),
+        });
+      }
+      if (last !== undefined && exit <= last && nearestBarTime(times, exit) !== null) {
+        out.push({
+          time: exit,
+          kind: "exit",
+          direction: trade.direction,
+          text: "Exit #" + String(trade.trade_id),
+        });
+      }
+      return out;
+    });
+  }, [btResult, chartCandles]);
+
+  const noTrades = Boolean(btResult && btResult.summary.total_trades === 0);
+  const executedMargin = btExecuted ? estimatedMargin(btExecuted, history?.bars[0]?.close) : null;
+  const executedCapital = btExecuted?.initial_capital ?? btResult?.summary.initial_capital ?? 10000;
 
   const equitySeries = useMemo(() => {
     if (!btResult) return [];
@@ -359,7 +398,17 @@ export default function StrategyTesterPage() {
                 <select
                   className="fx-input"
                   value={btForm.pair}
-                  onChange={(e) => setBtForm((f) => ({ ...f, pair: e.target.value }))}
+                  onChange={(e) => {
+                    const pair = e.target.value;
+                    setBtForm((f) => ({
+                      ...f,
+                      pair,
+                      position_size:
+                        isMetalPair(pair) || isMetalPair(f.pair)
+                          ? defaultPositionSize(pair)
+                          : f.position_size,
+                    }));
+                  }}
                 >
                   {TESTER_PAIRS.map((p) => (
                     <option key={p} value={p}>
@@ -445,15 +494,19 @@ export default function StrategyTesterPage() {
                 Notional Units
                 <input
                   type="number"
-                  step={1000}
-                  min={100}
+                  step={isMetalPair(btForm.pair) ? "any" : 1000}
+                  min={isMetalPair(btForm.pair) ? 0.01 : 100}
                   className="fx-input font-mono-num"
                   value={btForm.position_size}
                   onChange={(e) =>
-                    setBtForm((f) => ({
-                      ...f,
-                      position_size: Math.max(100, Number(e.target.value) || 10000),
-                    }))
+                    setBtForm((f) => {
+                      const fallback = defaultPositionSize(f.pair);
+                      const minimum = isMetalPair(f.pair) ? 0.01 : 100;
+                      return {
+                        ...f,
+                        position_size: Math.max(minimum, Number(e.target.value) || fallback),
+                      };
+                    })
                   }
                 />
               </label>
@@ -477,7 +530,7 @@ export default function StrategyTesterPage() {
                 SL (%)
                 <input
                   type="number"
-                  step="0.25"
+                  step="any"
                   min={0.1}
                   max={25}
                   className="fx-input font-mono-num"
@@ -491,7 +544,7 @@ export default function StrategyTesterPage() {
                 TP (%)
                 <input
                   type="number"
-                  step="0.25"
+                  step="any"
                   min={0.1}
                   max={50}
                   className="fx-input font-mono-num"
@@ -523,6 +576,26 @@ export default function StrategyTesterPage() {
 
             {btResult && (
               <>
+                {noTrades ? (
+                  <div data-testid="backtest-empty" role="status" className="fx-card p-4">
+                    <h2 className="m-0 text-sm font-bold">No trades in this backtest</h2>
+                    <p className="m-0 mt-1 text-sm" style={{ color: "var(--text-soft)" }}>
+                      {executedMargin !== null && executedMargin > executedCapital && btExecuted ? (
+                        <>
+                          The position of {String(btExecuted.position_size)} units needed about{" "}
+                          {formatUsd(executedMargin)} in margin at the start of this period, more than the{" "}
+                          {formatUsd(executedCapital)} available capital. Reduce Notional Units or increase leverage, then run the backtest again.
+                        </>
+                      ) : (
+                        <>
+                          The selected strategy did not open any trades in this date range. Try another strategy,
+                          a longer date range, or a smaller position size.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <>
                 <div className="fx-kpi-grid">
                   <div className="fx-card p-3.5">
                     <div className="text-xs" style={{ color: "var(--muted)" }}>
@@ -575,6 +648,9 @@ export default function StrategyTesterPage() {
                     </div>
                   </div>
                 </div>
+
+                  </>
+                )}
 
                 {/* Candlestick Replay with Reusable Drawing Tools */}
                 <section aria-label="Candlestick replay with drawing tools" className="fx-card flex flex-col gap-3 p-4">
@@ -653,6 +729,8 @@ export default function StrategyTesterPage() {
                   <CandlestickChart
                     candles={chartCandles}
                     newsMarkers={newsMarkers}
+                    includeLowNews={includeLowNews}
+                    tradeMarkers={tradeMarkers}
                     decimals={decimalsForPair(btResult.pair)}
                     priceLines={latestTradeLines}
                     height={340}
@@ -667,6 +745,20 @@ export default function StrategyTesterPage() {
                       formatUsd(btResult.summary.net_pnl, true)
                     }
                   />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--muted)" }}>
+                    <span>
+                      Arrows: trade entries · Squares: trade exits · H/M/L: highest news impact on that bar, with headline count
+                    </span>
+                    <label className="flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={includeLowNews}
+                        onChange={(e) => setIncludeLowNews(e.target.checked)}
+                        style={{ accentColor: "var(--accent)" }}
+                      />
+                      Show low-impact news on chart
+                    </label>
+                  </div>
                 </section>
 
                 <PairHeadlines pair={selectedPair} />
