@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree
 
-from backend.news.classify import classify, sentiment_hint
+from backend.news.classify import classify, is_routine_central_bank, sentiment_hint
 from backend.schemas import CalendarEvent, NewsItem
 
 USER_AGENT = "fx-simulator/0.1 (educational forex simulator; headlines and links only)"
@@ -113,6 +113,109 @@ RSS_FEEDS: list[FeedSpec] = [
 ]
 
 
+CENTRAL_BANK_PROVIDERS = frozenset(f.provider for f in RSS_FEEDS)
+
+RSS_FEEDS.extend(
+    [
+        FeedSpec(
+            "cnbc_markets",
+            "CNBC Markets",
+            "https://www.cnbc.com/id/15839069/device/rss/rss.html",
+            "https://www.cnbc.com/",
+            "Source: CNBC",
+            "Public RSS feed published for syndication. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+        ),
+        FeedSpec(
+            "cnbc_economy",
+            "CNBC Economy",
+            "https://www.cnbc.com/id/20910258/device/rss/rss.html",
+            "https://www.cnbc.com/",
+            "Source: CNBC",
+            "Public RSS feed published for syndication. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+        ),
+        FeedSpec(
+            "silver_institute",
+            "The Silver Institute",
+            "https://silverinstitute.org/feed/",
+            "https://silverinstitute.org/",
+            "Source: The Silver Institute",
+            "Public RSS feed. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+            ttl_seconds=3600,
+        ),
+    ]
+)
+
+# Considered but not fetched. Listed by /api/news/sources so users can see why.
+EXCLUDED_FEEDS = [
+    (
+        "yahoo_finance",
+        "Yahoo Finance headline RSS",
+        "https://finance.yahoo.com/",
+        "https://feeds.finance.yahoo.com/rss/2.0/headline",
+        "Excluded: feeds.finance.yahoo.com/robots.txt disallows all paths.",
+    ),
+    (
+        "marketwatch",
+        "MarketWatch RSS",
+        "https://www.marketwatch.com/",
+        "https://www.marketwatch.com/rss",
+        "Excluded: robots.txt prohibits automated collection without permission.",
+    ),
+    (
+        "mining_com",
+        "Mining.com RSS",
+        "https://www.mining.com/",
+        "https://www.mining.com/feed/",
+        "Excluded: the site returned HTTP 403 for robots.txt, its terms, and its feed.",
+    ),
+    (
+        "kitco",
+        "Kitco News RSS",
+        "https://www.kitco.com/",
+        "https://news.kitco.com/rss/kitconewsfeed.xml",
+        "Excluded: Kitco's terms prohibit copying or distributing content without authorization.",
+    ),
+    (
+        "investing_com",
+        "Investing.com RSS",
+        "https://www.investing.com/",
+        "https://www.investing.com/rss/news_1.rss",
+        "Excluded: Investing.com terms require written permission to reproduce data.",
+    ),
+    (
+        "fxstreet",
+        "FXStreet RSS",
+        "https://www.fxstreet.com/",
+        "https://www.fxstreet.com/rss/news",
+        "Excluded: no RSS-specific allowance; redistribution requires prior authorization.",
+    ),
+    (
+        "investinglive",
+        "ForexLive / investingLive RSS",
+        "https://investinglive.com/",
+        "https://investinglive.com/feed/",
+        "Excluded: its RSS page grants no specific rights to aggregate headlines.",
+    ),
+    (
+        "world_gold_council",
+        "World Gold Council RSS",
+        "https://www.gold.org/",
+        "https://www.gold.org/rss.xml",
+        "Excluded: the RSS feed returned old, unrelated pages and reuse requires authorization.",
+    ),
+    (
+        "lbma",
+        "LBMA",
+        "https://www.lbma.org.uk/",
+        "https://www.lbma.org.uk/newsroom",
+        "Excluded: no public RSS feed was found.",
+    ),
+]
+
+
 def normalize_url(url: str) -> str:
     parts = urlsplit(url.strip())
     host = parts.netloc.lower()
@@ -197,6 +300,11 @@ def make_item(
     if summary and summary.lower() == title.lower():
         summary = None
     tags = classify(f"{title}. {summary or ''}", default_currencies)
+    routine = provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(title, summary)
+    if routine:
+        tags.category = "admin"
+        tags.impact = "low"
+        tags.impact_reason = "routine central-bank release"
     return NewsItem(
         id=stable_id(url, title),
         title=title,
@@ -212,7 +320,30 @@ def make_item(
         impact_reason=tags.impact_reason,
         sentiment_hint=sentiment_hint(f"{title}. {summary or ''}"),
         provider=provider,
+        is_routine=routine,
     )
+
+
+def reclassify(item: NewsItem) -> NewsItem:
+    """Apply current tagging rules to cached items without changing their identity."""
+    defaults: list[str] = []
+    for spec in RSS_FEEDS:
+        if spec.provider == item.provider:
+            defaults = list(spec.currencies)
+            break
+    tags = classify(f"{item.title}. {item.summary or ''}", defaults)
+    routine = item.provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(
+        item.title, item.summary
+    )
+    update = {
+        "instruments": tags.instruments,
+        "currencies": tags.currencies,
+        "category": "admin" if routine else tags.category,
+        "impact": "low" if routine else tags.impact,
+        "impact_reason": "routine central-bank release" if routine else tags.impact_reason,
+        "is_routine": routine,
+    }
+    return NewsItem.model_validate({**item.model_dump(), **update})
 
 
 def parse_feed(xml_text: str, spec: FeedSpec) -> list[NewsItem]:

@@ -343,7 +343,10 @@ def test_category_rules(text: str, category: str) -> None:
 def test_impact_rules(text: str, impact: str) -> None:
     result = classify(text)
     assert result.impact == impact
-    assert result.impact_reason
+    if impact == "low":
+        assert result.impact_reason is None
+    else:
+        assert result.impact_reason
 
 
 def test_sentiment_hint_is_labeled_heuristic() -> None:
@@ -377,7 +380,14 @@ def test_news_endpoint_aggregates_sorts_and_reports_providers(news) -> None:
     assert res.status_code == 200
     data = res.json()
     assert data["count"] == len(data["items"]) > 0
-    times = [i["published_at"] for i in data["items"]]
+    ranks = {"high": 0, "med": 1, "low": 2}
+    order = [(ranks[i["impact"]], i["published_at"]) for i in data["items"]]
+    assert [r for r, _ in order] == sorted(r for r, _ in order)
+    for rank in (0, 1, 2):
+        times = [t for r, t in order if r == rank]
+        assert times == sorted(times, reverse=True)
+    filtered = client.get("/api/news?since=2020-01-01&limit=100").json()["items"]
+    times = [i["published_at"] for i in filtered]
     assert times == sorted(times, reverse=True)
     item = data["items"][0]
     for field in (

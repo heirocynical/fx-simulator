@@ -367,6 +367,13 @@ async def get_news(
     refresh: bool = Query(
         False, description="Bypass fresh caches (still subject to provider limits)."
     ),
+    include_routine: bool | None = Query(
+        None,
+        description=(
+            "Include routine central-bank items. The unfiltered view excludes them by default; "
+            "filtered views include them unless this is false."
+        ),
+    ),
 ) -> NewsResponse:
     try:
         since_utc = parse_since(since)
@@ -382,6 +389,7 @@ async def get_news(
             limit=limit,
             q=q,
             refresh=refresh,
+            include_routine=include_routine,
         )
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

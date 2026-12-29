@@ -554,6 +554,7 @@ NewsCategory = Literal[
     "geopolitics",
     "commodities",
     "risk_sentiment",
+    "admin",
     "other",
 ]
 NewsImpact = Literal["high", "med", "low"]
@@ -579,7 +580,12 @@ class NewsItem(BaseModel):
     currencies: list[str] = Field(default_factory=list)
     category: NewsCategory = "other"
     impact: NewsImpact = "low"
-    impact_reason: str = Field(..., description="Rule that determined the impact label.")
+    impact_reason: str | None = Field(
+        None, description="Rule that determined the impact label; null if no rule matched."
+    )
+    is_routine: bool = Field(
+        False, description="Routine central-bank administrative, statistical, or general item."
+    )
     sentiment_hint: SentimentHint
     provider: str = Field(..., description="Provider that supplied the item, e.g. 'fed', 'gdelt'.")
 

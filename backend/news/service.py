@@ -18,6 +18,8 @@ from backend.config import DISCLAIMER
 from backend.news.classify import KNOWN_CURRENCIES, SENTIMENT_DISCLAIMER
 from backend.news.providers import (
     CALENDAR_URL,
+    CENTRAL_BANK_PROVIDERS,
+    EXCLUDED_FEEDS,
     GDELT_LASTUPDATE,
     GDELT_QUERY,
     GDELT_URL,
@@ -30,6 +32,7 @@ from backend.news.providers import (
     parse_gdelt,
     parse_gdelt_bulk,
     parse_keyed,
+    reclassify,
 )
 from backend.providers.base import DiskCache, ProviderError, utc_now_iso
 from backend.schemas import (
@@ -152,6 +155,30 @@ def dedupe(items: list[NewsItem]) -> list[NewsItem]:
 
 def _redact(message: str) -> str:
     return re.sub(r"(?i)(token|apikey|api_key)=[^&\s]+", r"\1=***", message)
+
+
+def source_label(providers: list[str]) -> str:
+    """Short readable label for the providers that supplied data."""
+    used = set(providers)
+    banks = len(used & CENTRAL_BANK_PROVIDERS)
+    markets = used & {f.provider for f in RSS_FEEDS} - CENTRAL_BANK_PROVIDERS
+    parts: list[str] = []
+    if banks:
+        parts.append(f"{banks} central-bank feed{'s' if banks != 1 else ''}")
+    if markets:
+        parts.append(f"{len(markets)} market feed{'s' if len(markets) != 1 else ''}")
+    names = {
+        "gdelt": "GDELT",
+        "forexfactory": "FF calendar",
+        "forexfactory_nextweek": "FF calendar",
+        "finnhub": "Finnhub",
+        "alphavantage": "Alpha Vantage",
+        "newsapi": "NewsAPI",
+    }
+    for provider, name in names.items():
+        if provider in used and name not in parts:
+            parts.append(name)
+    return " + ".join(parts) or "No news sources"
 
 
 class NewsService:
@@ -468,6 +495,7 @@ class NewsService:
         limit: int = 50,
         q: str | None = None,
         refresh: bool = False,
+        include_routine: bool | None = None,
     ) -> NewsResponse:
         jobs: dict[str, Any] = {}
         disabled: list[NewsProviderStatus] = []
@@ -497,14 +525,23 @@ class NewsService:
         if not any(s.status in ("ok", "stale") for s in statuses):
             raise ProviderError("news", "All news providers failed")
 
-        items = [NewsItem(**row) for data, _ in results.values() if data for row in data]
-        items.sort(key=lambda i: i.published_at, reverse=True)
-        items = dedupe(items)
+        raw_items = [
+            reclassify(NewsItem(**row)) for data, _ in results.values() if data for row in data
+        ]
+        raw_items.sort(key=lambda i: i.published_at, reverse=True)
+        items = dedupe(raw_items)
         items = self._filter(items, instrument, category, impact, source, since, q)
+        unfiltered = not any([instrument, category, impact, source, since, q])
+        show_routine = include_routine if include_routine is not None else not unfiltered
+        if not show_routine:
+            items = [i for i in items if not i.is_routine]
+        if unfiltered:
+            rank = {"high": 0, "med": 1, "low": 2}
+            items.sort(key=lambda i: (i.is_routine, rank[i.impact]))
         total = len(items)
         used = sorted({s.provider for s in statuses if s.status in ("ok", "stale")})
         return NewsResponse(
-            data_source="+".join(used) or "none",
+            data_source=source_label(used),
             delayed=True,
             delay_note=DELAY_NOTE,
             as_of=utc_now_iso(),
@@ -580,7 +617,7 @@ class NewsService:
         if impact:
             events = [e for e in events if e["impact"] == impact]
         return CalendarResponse(
-            data_source="forexfactory",
+            data_source="FF calendar",
             delayed=True,
             delay_note="Weekly economic calendar from ForexFactory via nfs.faireconomy.media; "
             "cached for at least one hour.",
@@ -673,6 +710,8 @@ class NewsService:
                 requires_key=True,
                 enabled=enabled,
             )
+        for provider, name, homepage, url, reason in EXCLUDED_FEEDS:
+            add(provider, name, "rss", homepage, url, f"Source: {name}", reason, 0, enabled=False)
         return NewsSourcesResponse(sources=infos, disclaimer=DISCLAIMER)
 
 
