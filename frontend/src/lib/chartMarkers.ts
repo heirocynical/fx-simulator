@@ -79,25 +79,36 @@ export function clusterNewsMarkers(
   const minGap = Math.max(1, Math.ceil(times.length / 24));
   if (minGap <= 1) return groups;
   const indices = new Map(times.map((time, index) => [time, index]));
-  const clusters: { start: number; items: AggregatedNewsMarker[] }[] = [];
-  for (const group of groups) {
-    const index = indices.get(group.time) ?? 0;
-    const last = clusters[clusters.length - 1];
-    if (last && index - last.start < minGap) last.items.push(group);
-    else clusters.push({ start: index, items: [group] });
+  const indexOf = (group: AggregatedNewsMarker) => indices.get(group.time) ?? 0;
+
+  // Place the most important markers first and absorb every nearby group into them.
+  const priority = groups
+    .map((_, i) => i)
+    .sort(
+      (a, b) =>
+        RANK[groups[b].impact] - RANK[groups[a].impact] ||
+        groups[b].count - groups[a].count ||
+        a - b
+    );
+  const assigned = new Map<number, number>();
+  for (const i of priority) {
+    if (assigned.has(i)) continue;
+    for (let j = 0; j < groups.length; j++) {
+      if (!assigned.has(j) && Math.abs(indexOf(groups[j]) - indexOf(groups[i])) < minGap) {
+        assigned.set(j, i);
+      }
+    }
   }
-  return clusters.map(({ items }) => {
-    const anchor = items.reduce((best, item) => (RANK[item.impact] > RANK[best.impact] ? item : best));
-    const headlines = items.flatMap((item) => item.headlines);
-    return {
+
+  return groups.flatMap((anchor, i) => {
+    if (assigned.get(i) !== i) return [];
+    const headlines = groups.flatMap((group, j) => (assigned.get(j) === i ? group.headlines : []));
+    return [{
       time: anchor.time,
       impact: anchor.impact,
       count: headlines.length,
-      label:
-        headlines.length > 1
-          ? LETTER[anchor.impact] + " " + String(headlines.length)
-          : LETTER[anchor.impact],
+      label: headlines.length > 1 ? LETTER[anchor.impact] + " " + String(headlines.length) : LETTER[anchor.impact],
       headlines,
-    };
+    }];
   });
 }

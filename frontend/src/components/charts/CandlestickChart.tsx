@@ -340,9 +340,9 @@ export function CandlestickChart({
 
   const aggregatedNews = useMemo(
     () => {
-    const times = candles.map((c) => c.time);
-    return clusterNewsMarkers(aggregateNewsMarkers(newsMarkers, times, includeLowNews), times);
-  },
+      const times = candles.map((c) => c.time);
+      return clusterNewsMarkers(aggregateNewsMarkers(newsMarkers, times, includeLowNews), times);
+    },
     [newsMarkers, candles, includeLowNews]
   );
   const chartNewsColors = theme === "light" ? NEWS_COLORS_LIGHT : NEWS_COLORS_DARK;
