@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Runtime data & caches (never commit local state or raw price caches)
+data/
+.cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# Coordination markers
+CONTRACT_READY
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

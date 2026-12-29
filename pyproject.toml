@@ -1,0 +1,22 @@
+[project]
+name = "fx-simulator"
+version = "0.1.0"
+description = "Educational forex & precious metals prediction and trading simulator backend"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not live' -q"
+markers = [
+    "live: tests that call live external market data APIs (skipped by default)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["B008"]
