@@ -1,0 +1,3391 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FX Simulator API",
+    "description": "Educational forex & precious metals (XAU/XAG/XPT) simulator, no-lookahead backtester, seeded Monte Carlo engine, and chart-reading practice API. Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/meta": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Get Meta",
+        "operationId": "get_meta_api_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instruments": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "Get Instruments",
+        "operationId": "get_instruments_api_instruments_get",
+        "parameters": [
+          {
+            "name": "asset_class",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(fx|metal)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Class"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/providers/status": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "Get Providers Status",
+        "operationId": "get_providers_status_api_providers_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvidersStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rates/latest": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "Get Latest Rates",
+        "operationId": "get_latest_rates_api_rates_latest_get",
+        "parameters": [
+          {
+            "name": "base",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3,
+              "default": "USD",
+              "title": "Base"
+            }
+          },
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT",
+              "title": "Symbols"
+            },
+            "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestRatesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "tags": [
+          "market"
+        ],
+        "summary": "Get History",
+        "operationId": "get_history_api_history_get",
+        "parameters": [
+          {
+            "name": "pair",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 7,
+              "default": "EURUSD",
+              "title": "Pair"
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(1d|1h|15m|5m)$",
+              "default": "1d",
+              "title": "Interval"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD",
+              "title": "Start"
+            },
+            "description": "YYYY-MM-DD"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD",
+              "title": "End"
+            },
+            "description": "YYYY-MM-DD"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 10,
+              "default": 250,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "include_indicators",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Indicators"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backtest": {
+      "post": {
+        "tags": [
+          "simulation"
+        ],
+        "summary": "Run Backtest Endpoint",
+        "operationId": "run_backtest_endpoint_api_backtest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/montecarlo": {
+      "post": {
+        "tags": [
+          "simulation"
+        ],
+        "summary": "Run Montecarlo Endpoint",
+        "operationId": "run_montecarlo_endpoint_api_montecarlo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonteCarloRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonteCarloResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/paper/portfolio": {
+      "get": {
+        "tags": [
+          "paper"
+        ],
+        "summary": "Get Paper Portfolio",
+        "operationId": "get_paper_portfolio_api_paper_portfolio_get",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "default",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperPortfolioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/paper/positions": {
+      "post": {
+        "tags": [
+          "paper"
+        ],
+        "summary": "Open Paper Position",
+        "operationId": "open_paper_position_api_paper_positions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperOpenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperPortfolioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/paper/positions/{position_id}/close": {
+      "post": {
+        "tags": [
+          "paper"
+        ],
+        "summary": "Close Paper Position",
+        "operationId": "close_paper_position_api_paper_positions__position_id__close_post",
+        "parameters": [
+          {
+            "name": "position_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Position Id"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "default",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperPortfolioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/paper/reset": {
+      "post": {
+        "tags": [
+          "paper"
+        ],
+        "summary": "Reset Paper Portfolio",
+        "operationId": "reset_paper_portfolio_api_paper_reset_post",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "default",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "starting_balance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "default": 10000.0,
+              "title": "Starting Balance"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperPortfolioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/game/round": {
+      "post": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Start Game Round",
+        "operationId": "start_game_round_api_game_round_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameRoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRoundResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/game/reveal": {
+      "post": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Reveal Game Round",
+        "operationId": "reveal_game_round_api_game_reveal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameRevealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRevealResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/game/stats": {
+      "get": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Get Game Stats",
+        "operationId": "get_game_stats_api_game_stats_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "default",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameStatsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "tags": [
+          "docs"
+        ],
+        "summary": "List Docs",
+        "operationId": "list_docs_api_docs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocsListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{slug}": {
+      "get": {
+        "tags": [
+          "docs"
+        ],
+        "summary": "Get Doc",
+        "operationId": "get_doc_api_docs__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnonymousBar": {
+        "properties": {
+          "bar_index": {
+            "type": "integer",
+            "title": "Bar Index"
+          },
+          "open": {
+            "type": "number",
+            "title": "Open"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "close": {
+            "type": "number",
+            "title": "Close"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bar_index",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "title": "AnonymousBar",
+        "description": "Bar with real timestamps stripped so the historical date cannot leak the outcome."
+      },
+      "BacktestRequest": {
+        "properties": {
+          "pair": {
+            "type": "string",
+            "title": "Pair",
+            "default": "EURUSD",
+            "examples": [
+              "EURUSD",
+              "USDJPY",
+              "XAUUSD"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "1d",
+              "1h",
+              "15m",
+              "5m"
+            ],
+            "title": "Interval",
+            "default": "1d"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start",
+            "examples": [
+              "2025-01-01"
+            ]
+          },
+          "end": {
+            "type": "string",
+            "title": "End",
+            "examples": [
+              "2026-12-29"
+            ]
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "sma_crossover",
+              "rsi_threshold",
+              "breakout",
+              "manual"
+            ],
+            "title": "Strategy",
+            "default": "sma_crossover"
+          },
+          "strategy_params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Strategy Params",
+            "description": "Rule parameters: sma_crossover(fast=10, slow=30), rsi_threshold(period=14, oversold=30, overbought=70), breakout(lookback=20)."
+          },
+          "manual_entries": {
+            "items": {
+              "$ref": "#/components/schemas/ManualEntry"
+            },
+            "type": "array",
+            "title": "Manual Entries"
+          },
+          "hold_bars": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Hold Bars",
+            "default": 10
+          },
+          "position_size": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Position Size",
+            "description": "Notional units of base currency per trade.",
+            "default": 10000.0
+          },
+          "initial_capital": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Initial Capital",
+            "default": 10000.0
+          },
+          "leverage": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "default": 10.0
+          },
+          "stop_loss_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss Pct",
+            "default": 1.0
+          },
+          "take_profit_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit Pct",
+            "default": 2.0
+          },
+          "costs": {
+            "$ref": "#/components/schemas/CostAssumptions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "BacktestRequest"
+      },
+      "BacktestResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "True only when output is mathematically simulated.",
+            "default": false
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "same_bar_rule": {
+            "type": "string",
+            "title": "Same Bar Rule",
+            "default": "Conservative: if both stop-loss and take-profit lie within the same bar's high-low range, the stop-loss is assumed to trigger first."
+          },
+          "execution_rule": {
+            "type": "string",
+            "title": "Execution Rule",
+            "default": "No lookahead: signals computed on bar t close are filled at bar t+1 open."
+          },
+          "cost_assumptions": {
+            "$ref": "#/components/schemas/CostAssumptions"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BacktestSummary"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/TradeRecord"
+            },
+            "type": "array",
+            "title": "Trades"
+          },
+          "equity_curve": {
+            "items": {
+              "$ref": "#/components/schemas/EquityPoint"
+            },
+            "type": "array",
+            "title": "Equity Curve"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "pair",
+          "interval",
+          "strategy",
+          "cost_assumptions",
+          "summary",
+          "trades",
+          "equity_curve",
+          "disclaimer"
+        ],
+        "title": "BacktestResponse"
+      },
+      "BacktestSummary": {
+        "properties": {
+          "initial_capital": {
+            "type": "number",
+            "title": "Initial Capital"
+          },
+          "final_equity": {
+            "type": "number",
+            "title": "Final Equity"
+          },
+          "net_pnl": {
+            "type": "number",
+            "title": "Net Pnl"
+          },
+          "total_return_pct": {
+            "type": "number",
+            "title": "Total Return Pct"
+          },
+          "max_drawdown_pct": {
+            "type": "number",
+            "title": "Max Drawdown Pct"
+          },
+          "total_trades": {
+            "type": "integer",
+            "title": "Total Trades"
+          },
+          "winning_trades": {
+            "type": "integer",
+            "title": "Winning Trades"
+          },
+          "losing_trades": {
+            "type": "integer",
+            "title": "Losing Trades"
+          },
+          "win_rate_pct": {
+            "type": "number",
+            "title": "Win Rate Pct"
+          },
+          "profit_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Factor",
+            "description": "Gross profit / gross loss; null if no losing trades."
+          },
+          "avg_trade_pnl": {
+            "type": "number",
+            "title": "Avg Trade Pnl"
+          },
+          "exposure_pct": {
+            "type": "number",
+            "title": "Exposure Pct",
+            "description": "Percent of bars with an open position."
+          },
+          "margin_call_events": {
+            "type": "integer",
+            "title": "Margin Call Events"
+          },
+          "liquidated": {
+            "type": "boolean",
+            "title": "Liquidated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "initial_capital",
+          "final_equity",
+          "net_pnl",
+          "total_return_pct",
+          "max_drawdown_pct",
+          "total_trades",
+          "winning_trades",
+          "losing_trades",
+          "win_rate_pct",
+          "avg_trade_pnl",
+          "exposure_pct",
+          "margin_call_events",
+          "liquidated"
+        ],
+        "title": "BacktestSummary"
+      },
+      "BreakdownStat": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "rounds": {
+            "type": "integer",
+            "title": "Rounds"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "accuracy_pct": {
+            "type": "number",
+            "title": "Accuracy Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "rounds",
+          "correct",
+          "accuracy_pct"
+        ],
+        "title": "BreakdownStat"
+      },
+      "CalibrationBucket": {
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "title": "Bucket"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "avg_confidence": {
+            "type": "number",
+            "title": "Avg Confidence"
+          },
+          "actual_accuracy": {
+            "type": "number",
+            "title": "Actual Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bucket",
+          "count",
+          "avg_confidence",
+          "actual_accuracy"
+        ],
+        "title": "CalibrationBucket"
+      },
+      "CostAssumptions": {
+        "properties": {
+          "spread_pips": {
+            "type": "number",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Spread Pips",
+            "default": 1.0
+          },
+          "commission_per_trade": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Commission Per Trade",
+            "default": 0.0
+          },
+          "slippage_pips": {
+            "type": "number",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Slippage Pips",
+            "default": 0.2
+          }
+        },
+        "type": "object",
+        "title": "CostAssumptions"
+      },
+      "DocDetailResponse": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "reading_time_min": {
+            "type": "integer",
+            "title": "Reading Time Min"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "content_markdown": {
+            "type": "string",
+            "title": "Content Markdown"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "order",
+          "reading_time_min",
+          "tags",
+          "content_markdown",
+          "disclaimer"
+        ],
+        "title": "DocDetailResponse"
+      },
+      "DocSummary": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "reading_time_min": {
+            "type": "integer",
+            "title": "Reading Time Min"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "order",
+          "reading_time_min",
+          "tags"
+        ],
+        "title": "DocSummary"
+      },
+      "DocsListResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "docs": {
+            "items": {
+              "$ref": "#/components/schemas/DocSummary"
+            },
+            "type": "array",
+            "title": "Docs"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "docs",
+          "disclaimer"
+        ],
+        "title": "DocsListResponse"
+      },
+      "EquityPoint": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "equity": {
+            "type": "number",
+            "title": "Equity"
+          },
+          "drawdown_pct": {
+            "type": "number",
+            "title": "Drawdown Pct"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "long",
+              "short"
+            ],
+            "title": "Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "equity",
+          "drawdown_pct",
+          "position"
+        ],
+        "title": "EquityPoint"
+      },
+      "FanChartPoint": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "p5": {
+            "type": "number",
+            "title": "P5"
+          },
+          "p25": {
+            "type": "number",
+            "title": "P25"
+          },
+          "p50": {
+            "type": "number",
+            "title": "P50"
+          },
+          "p75": {
+            "type": "number",
+            "title": "P75"
+          },
+          "p95": {
+            "type": "number",
+            "title": "P95"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "p5",
+          "p25",
+          "p50",
+          "p75",
+          "p95"
+        ],
+        "title": "FanChartPoint"
+      },
+      "GameHints": {
+        "properties": {
+          "indicators": {
+            "$ref": "#/components/schemas/IndicatorSeries"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/PatternDetection"
+            },
+            "type": "array",
+            "title": "Patterns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "indicators",
+          "patterns"
+        ],
+        "title": "GameHints"
+      },
+      "GameRevealRequest": {
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "title": "Round Id"
+          },
+          "user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "default"
+          },
+          "prediction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "target"
+            ],
+            "title": "Prediction"
+          },
+          "target_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Price",
+            "description": "Required when prediction == 'target'."
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.6
+          },
+          "evidence": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "trend",
+                "support_resistance",
+                "patterns",
+                "indicators"
+              ]
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_id",
+          "prediction"
+        ],
+        "title": "GameRevealRequest"
+      },
+      "GameRevealResponse": {
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "title": "Round Id"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "prediction": {
+            "type": "string",
+            "title": "Prediction"
+          },
+          "target_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Price"
+          },
+          "actual_direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "flat"
+            ],
+            "title": "Actual Direction"
+          },
+          "entry_price": {
+            "type": "number",
+            "title": "Entry Price"
+          },
+          "exit_price": {
+            "type": "number",
+            "title": "Exit Price"
+          },
+          "actual_return_pct": {
+            "type": "number",
+            "title": "Actual Return Pct"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "cutoff_date": {
+            "type": "string",
+            "title": "Cutoff Date"
+          },
+          "revealed_bars": {
+            "items": {
+              "$ref": "#/components/schemas/OHLCBar"
+            },
+            "type": "array",
+            "title": "Revealed Bars"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/GameStatsResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_id",
+          "pair",
+          "interval",
+          "prediction",
+          "actual_direction",
+          "entry_price",
+          "exit_price",
+          "actual_return_pct",
+          "correct",
+          "score",
+          "cutoff_date",
+          "revealed_bars",
+          "feedback",
+          "stats"
+        ],
+        "title": "GameRevealResponse"
+      },
+      "GameRoundRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "User Id",
+            "default": "default"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair",
+            "default": "EURUSD",
+            "examples": [
+              "EURUSD",
+              "GBPUSD",
+              "USDJPY",
+              "XAUUSD"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "1d",
+              "1h"
+            ],
+            "title": "Interval",
+            "default": "1d"
+          },
+          "lookback_bars": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 25.0,
+            "title": "Lookback Bars",
+            "default": 60
+          },
+          "horizon_bars": {
+            "type": "integer",
+            "maximum": 40.0,
+            "minimum": 3.0,
+            "title": "Horizon Bars",
+            "default": 10
+          },
+          "include_hints": {
+            "type": "boolean",
+            "title": "Include Hints",
+            "default": true
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "Optional seed for deterministic round selection."
+          }
+        },
+        "type": "object",
+        "title": "GameRoundRequest"
+      },
+      "GameRoundResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "True only when output is mathematically simulated.",
+            "default": false
+          },
+          "round_id": {
+            "type": "string",
+            "title": "Round Id"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "horizon_bars": {
+            "type": "integer",
+            "title": "Horizon Bars"
+          },
+          "last_close": {
+            "type": "number",
+            "title": "Last Close"
+          },
+          "visible_bars": {
+            "items": {
+              "$ref": "#/components/schemas/AnonymousBar"
+            },
+            "type": "array",
+            "title": "Visible Bars"
+          },
+          "hints": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameHints"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "round_id",
+          "pair",
+          "interval",
+          "horizon_bars",
+          "last_close",
+          "visible_bars",
+          "disclaimer"
+        ],
+        "title": "GameRoundResponse"
+      },
+      "GameStatsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "total_rounds": {
+            "type": "integer",
+            "title": "Total Rounds"
+          },
+          "correct_rounds": {
+            "type": "integer",
+            "title": "Correct Rounds"
+          },
+          "accuracy_pct": {
+            "type": "number",
+            "title": "Accuracy Pct"
+          },
+          "current_streak": {
+            "type": "integer",
+            "title": "Current Streak"
+          },
+          "best_streak": {
+            "type": "integer",
+            "title": "Best Streak"
+          },
+          "avg_score": {
+            "type": "number",
+            "title": "Avg Score"
+          },
+          "calibration": {
+            "items": {
+              "$ref": "#/components/schemas/CalibrationBucket"
+            },
+            "type": "array",
+            "title": "Calibration"
+          },
+          "by_pair": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownStat"
+            },
+            "type": "array",
+            "title": "By Pair"
+          },
+          "by_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BreakdownStat"
+            },
+            "type": "array",
+            "title": "By Evidence"
+          },
+          "recent_history": {
+            "items": {
+              "$ref": "#/components/schemas/RecentGameRecord"
+            },
+            "type": "array",
+            "title": "Recent History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "total_rounds",
+          "correct_rounds",
+          "accuracy_pct",
+          "current_streak",
+          "best_streak",
+          "avg_score",
+          "calibration",
+          "by_pair",
+          "by_evidence",
+          "recent_history"
+        ],
+        "title": "GameStatsResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HistogramBin": {
+        "properties": {
+          "bin_start": {
+            "type": "number",
+            "title": "Bin Start"
+          },
+          "bin_end": {
+            "type": "number",
+            "title": "Bin End"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bin_start",
+          "bin_end",
+          "count"
+        ],
+        "title": "HistogramBin"
+      },
+      "HistoryResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "True only when output is mathematically simulated.",
+            "default": false
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "is_proxy": {
+            "type": "boolean",
+            "title": "Is Proxy",
+            "default": false
+          },
+          "proxy_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Note"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/OHLCBar"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "indicators": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndicatorSeries"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "pair",
+          "interval",
+          "bars"
+        ],
+        "title": "HistoryResponse"
+      },
+      "IndicatorSeries": {
+        "properties": {
+          "sma_20": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Sma 20"
+          },
+          "ema_20": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Ema 20"
+          },
+          "rsi_14": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Rsi 14"
+          },
+          "macd": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Macd"
+          },
+          "macd_signal": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Macd Signal"
+          },
+          "macd_hist": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Macd Hist"
+          },
+          "bb_upper": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Bb Upper"
+          },
+          "bb_middle": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Bb Middle"
+          },
+          "bb_lower": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Bb Lower"
+          },
+          "atr_14": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Atr 14"
+          }
+        },
+        "type": "object",
+        "title": "IndicatorSeries"
+      },
+      "Instrument": {
+        "properties": {
+          "pair": {
+            "type": "string",
+            "title": "Pair",
+            "examples": [
+              "EURUSD",
+              "USDJPY",
+              "XAUUSD"
+            ]
+          },
+          "base": {
+            "type": "string",
+            "title": "Base",
+            "examples": [
+              "EUR",
+              "USD",
+              "XAU"
+            ]
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "examples": [
+              "USD",
+              "JPY"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "Euro / US Dollar",
+              "Gold Spot / US Dollar"
+            ]
+          },
+          "asset_class": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal"
+            ],
+            "title": "Asset Class"
+          },
+          "pip_size": {
+            "type": "number",
+            "title": "Pip Size",
+            "examples": [
+              0.0001,
+              0.01
+            ]
+          },
+          "is_proxy": {
+            "type": "boolean",
+            "title": "Is Proxy",
+            "description": "True when historical OHLC comes from a futures proxy (e.g. GC=F for XAUUSD).",
+            "default": false
+          },
+          "proxy_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Symbol",
+            "examples": [
+              "GC=F",
+              "SI=F",
+              "PL=F"
+            ]
+          },
+          "proxy_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Note"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pair",
+          "base",
+          "quote",
+          "name",
+          "asset_class",
+          "pip_size",
+          "providers"
+        ],
+        "title": "Instrument"
+      },
+      "InstrumentsResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "instruments": {
+            "items": {
+              "$ref": "#/components/schemas/Instrument"
+            },
+            "type": "array",
+            "title": "Instruments"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "instruments",
+          "disclaimer"
+        ],
+        "title": "InstrumentsResponse"
+      },
+      "LatestRatesResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "True only when output is mathematically simulated.",
+            "default": false
+          },
+          "base": {
+            "type": "string",
+            "title": "Base"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/RateQuote"
+            },
+            "type": "array",
+            "title": "Quotes"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "base",
+          "quotes",
+          "disclaimer"
+        ],
+        "title": "LatestRatesResponse"
+      },
+      "ManualEntry": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp",
+            "description": "ISO-8601 date/timestamp of signal bar; filled at the next bar's open."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "direction"
+        ],
+        "title": "ManualEntry"
+      },
+      "MetaResponse": {
+        "properties": {
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "simulation_warning": {
+            "type": "string",
+            "title": "Simulation Warning"
+          },
+          "supported_intervals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Intervals"
+          },
+          "asset_classes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Asset Classes"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_name",
+          "version",
+          "disclaimer",
+          "simulation_warning",
+          "supported_intervals",
+          "asset_classes",
+          "providers"
+        ],
+        "title": "MetaResponse"
+      },
+      "MonteCarloRequest": {
+        "properties": {
+          "pair": {
+            "type": "string",
+            "title": "Pair",
+            "default": "EURUSD",
+            "examples": [
+              "EURUSD",
+              "XAUUSD"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "1d",
+              "1h"
+            ],
+            "title": "Interval",
+            "default": "1d"
+          },
+          "lookback_days": {
+            "type": "integer",
+            "maximum": 1825.0,
+            "minimum": 30.0,
+            "title": "Lookback Days",
+            "default": 252
+          },
+          "horizon_steps": {
+            "type": "integer",
+            "maximum": 252.0,
+            "minimum": 5.0,
+            "title": "Horizon Steps",
+            "default": 30
+          },
+          "num_paths": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 50.0,
+            "title": "Num Paths",
+            "default": 500
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "block_bootstrap",
+              "gbm",
+              "garch_lite"
+            ],
+            "title": "Method",
+            "default": "block_bootstrap"
+          },
+          "block_size": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 2.0,
+            "title": "Block Size",
+            "default": 5
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "default": 42
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction",
+            "default": "long"
+          },
+          "position_size": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Position Size",
+            "default": 10000.0
+          },
+          "initial_capital": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Initial Capital",
+            "default": 10000.0
+          },
+          "leverage": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "default": 10.0
+          },
+          "stop_loss_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss Pct",
+            "default": 1.5
+          },
+          "take_profit_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit Pct",
+            "default": 3.0
+          },
+          "costs": {
+            "$ref": "#/components/schemas/CostAssumptions"
+          }
+        },
+        "type": "object",
+        "title": "MonteCarloRequest"
+      },
+      "MonteCarloResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": true
+          },
+          "simulation_warning": {
+            "type": "string",
+            "title": "Simulation Warning"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "start_price": {
+            "type": "number",
+            "title": "Start Price"
+          },
+          "horizon_steps": {
+            "type": "integer",
+            "title": "Horizon Steps"
+          },
+          "num_paths": {
+            "type": "integer",
+            "title": "Num Paths"
+          },
+          "sample_paths": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Sample Paths",
+            "description": "Subset of simulated price paths (up to 25) for plotting."
+          },
+          "fan_chart": {
+            "items": {
+              "$ref": "#/components/schemas/FanChartPoint"
+            },
+            "type": "array",
+            "title": "Fan Chart"
+          },
+          "pnl_histogram": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramBin"
+            },
+            "type": "array",
+            "title": "Pnl Histogram"
+          },
+          "mean_pnl": {
+            "type": "number",
+            "title": "Mean Pnl"
+          },
+          "median_pnl": {
+            "type": "number",
+            "title": "Median Pnl"
+          },
+          "std_pnl": {
+            "type": "number",
+            "title": "Std Pnl"
+          },
+          "prob_profit_pct": {
+            "type": "number",
+            "title": "Prob Profit Pct"
+          },
+          "prob_hit_stop_pct": {
+            "type": "number",
+            "title": "Prob Hit Stop Pct"
+          },
+          "prob_hit_target_pct": {
+            "type": "number",
+            "title": "Prob Hit Target Pct"
+          },
+          "prob_liquidation_pct": {
+            "type": "number",
+            "title": "Prob Liquidation Pct"
+          },
+          "var_95": {
+            "type": "number",
+            "title": "Var 95",
+            "description": "95% Value at Risk (loss magnitude, positive = loss)."
+          },
+          "cvar_95": {
+            "type": "number",
+            "title": "Cvar 95",
+            "description": "95% Conditional VaR / Expected Shortfall."
+          },
+          "var_99": {
+            "type": "number",
+            "title": "Var 99"
+          },
+          "cvar_99": {
+            "type": "number",
+            "title": "Cvar 99"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "simulation_warning",
+          "pair",
+          "interval",
+          "method",
+          "seed",
+          "start_price",
+          "horizon_steps",
+          "num_paths",
+          "sample_paths",
+          "fan_chart",
+          "pnl_histogram",
+          "mean_pnl",
+          "median_pnl",
+          "std_pnl",
+          "prob_profit_pct",
+          "prob_hit_stop_pct",
+          "prob_hit_target_pct",
+          "prob_liquidation_pct",
+          "var_95",
+          "cvar_95",
+          "var_99",
+          "cvar_99",
+          "disclaimer"
+        ],
+        "title": "MonteCarloResponse"
+      },
+      "OHLCBar": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp",
+            "description": "ISO-8601 UTC timestamp."
+          },
+          "open": {
+            "type": "number",
+            "title": "Open"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "close": {
+            "type": "number",
+            "title": "Close"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "title": "OHLCBar"
+      },
+      "PaperClosedTrade": {
+        "properties": {
+          "position_id": {
+            "type": "string",
+            "title": "Position Id"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction"
+          },
+          "units": {
+            "type": "number",
+            "title": "Units"
+          },
+          "leverage": {
+            "type": "number",
+            "title": "Leverage"
+          },
+          "entry_price": {
+            "type": "number",
+            "title": "Entry Price"
+          },
+          "exit_price": {
+            "type": "number",
+            "title": "Exit Price"
+          },
+          "realized_pnl": {
+            "type": "number",
+            "title": "Realized Pnl"
+          },
+          "return_pct": {
+            "type": "number",
+            "title": "Return Pct"
+          },
+          "opened_at": {
+            "type": "string",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "type": "string",
+            "title": "Closed At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_id",
+          "account_id",
+          "pair",
+          "direction",
+          "units",
+          "leverage",
+          "entry_price",
+          "exit_price",
+          "realized_pnl",
+          "return_pct",
+          "opened_at",
+          "closed_at"
+        ],
+        "title": "PaperClosedTrade"
+      },
+      "PaperOpenRequest": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Account Id",
+            "default": "default"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair",
+            "default": "EURUSD",
+            "examples": [
+              "EURUSD",
+              "XAUUSD"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction"
+          },
+          "units": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Units",
+            "default": 10000.0
+          },
+          "leverage": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "default": 10.0
+          },
+          "stop_loss": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss"
+          },
+          "take_profit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 280,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "direction"
+        ],
+        "title": "PaperOpenRequest"
+      },
+      "PaperPortfolioResponse": {
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Primary provider that supplied this response."
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed",
+            "description": "Whether the data is delayed or reference-priced rather than tick-live.",
+            "default": true
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note",
+            "description": "Human-readable description of expected delay or proxy nature."
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "ISO-8601 UTC timestamp of the underlying data."
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "True only when output is mathematically simulated.",
+            "default": false
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "starting_balance": {
+            "type": "number",
+            "title": "Starting Balance"
+          },
+          "cash_balance": {
+            "type": "number",
+            "title": "Cash Balance"
+          },
+          "equity": {
+            "type": "number",
+            "title": "Equity"
+          },
+          "unrealized_pnl": {
+            "type": "number",
+            "title": "Unrealized Pnl"
+          },
+          "realized_pnl": {
+            "type": "number",
+            "title": "Realized Pnl"
+          },
+          "margin_used": {
+            "type": "number",
+            "title": "Margin Used"
+          },
+          "free_margin": {
+            "type": "number",
+            "title": "Free Margin"
+          },
+          "open_positions": {
+            "items": {
+              "$ref": "#/components/schemas/PaperPosition"
+            },
+            "type": "array",
+            "title": "Open Positions"
+          },
+          "closed_trades": {
+            "items": {
+              "$ref": "#/components/schemas/PaperClosedTrade"
+            },
+            "type": "array",
+            "title": "Closed Trades"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source",
+          "delay_note",
+          "as_of",
+          "account_id",
+          "starting_balance",
+          "cash_balance",
+          "equity",
+          "unrealized_pnl",
+          "realized_pnl",
+          "margin_used",
+          "free_margin",
+          "open_positions",
+          "closed_trades",
+          "disclaimer"
+        ],
+        "title": "PaperPortfolioResponse"
+      },
+      "PaperPosition": {
+        "properties": {
+          "position_id": {
+            "type": "string",
+            "title": "Position Id"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction"
+          },
+          "units": {
+            "type": "number",
+            "title": "Units"
+          },
+          "leverage": {
+            "type": "number",
+            "title": "Leverage"
+          },
+          "entry_price": {
+            "type": "number",
+            "title": "Entry Price"
+          },
+          "current_price": {
+            "type": "number",
+            "title": "Current Price"
+          },
+          "margin_required": {
+            "type": "number",
+            "title": "Margin Required"
+          },
+          "unrealized_pnl": {
+            "type": "number",
+            "title": "Unrealized Pnl"
+          },
+          "unrealized_pnl_pct": {
+            "type": "number",
+            "title": "Unrealized Pnl Pct"
+          },
+          "stop_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss"
+          },
+          "take_profit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit"
+          },
+          "opened_at": {
+            "type": "string",
+            "title": "Opened At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "data_source": {
+            "type": "string",
+            "title": "Data Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_id",
+          "account_id",
+          "pair",
+          "direction",
+          "units",
+          "leverage",
+          "entry_price",
+          "current_price",
+          "margin_required",
+          "unrealized_pnl",
+          "unrealized_pnl_pct",
+          "opened_at",
+          "data_source"
+        ],
+        "title": "PaperPosition"
+      },
+      "PatternDetection": {
+        "properties": {
+          "bar_index": {
+            "type": "integer",
+            "title": "Bar Index"
+          },
+          "pattern": {
+            "type": "string",
+            "enum": [
+              "bullish_engulfing",
+              "bearish_engulfing",
+              "doji",
+              "hammer"
+            ],
+            "title": "Pattern"
+          },
+          "bias": {
+            "type": "string",
+            "enum": [
+              "bullish",
+              "bearish",
+              "neutral"
+            ],
+            "title": "Bias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bar_index",
+          "pattern",
+          "bias"
+        ],
+        "title": "PatternDetection"
+      },
+      "ProviderHealth": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable",
+              "unknown"
+            ],
+            "title": "Status"
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note"
+          },
+          "supports": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supports"
+          },
+          "last_checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "status",
+          "delay_note",
+          "supports"
+        ],
+        "title": "ProviderHealth"
+      },
+      "ProvidersStatusResponse": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderHealth"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "checked_at"
+        ],
+        "title": "ProvidersStatusResponse"
+      },
+      "RateQuote": {
+        "properties": {
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "base": {
+            "type": "string",
+            "title": "Base"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate"
+          },
+          "asset_class": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal"
+            ],
+            "title": "Asset Class"
+          },
+          "data_source": {
+            "type": "string",
+            "title": "Data Source"
+          },
+          "delayed": {
+            "type": "boolean",
+            "title": "Delayed"
+          },
+          "delay_note": {
+            "type": "string",
+            "title": "Delay Note"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pair",
+          "base",
+          "quote",
+          "rate",
+          "asset_class",
+          "data_source",
+          "delayed",
+          "delay_note",
+          "as_of"
+        ],
+        "title": "RateQuote"
+      },
+      "RecentGameRecord": {
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "title": "Round Id"
+          },
+          "pair": {
+            "type": "string",
+            "title": "Pair"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "prediction": {
+            "type": "string",
+            "title": "Prediction"
+          },
+          "actual_direction": {
+            "type": "string",
+            "title": "Actual Direction"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "played_at": {
+            "type": "string",
+            "title": "Played At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_id",
+          "pair",
+          "interval",
+          "prediction",
+          "actual_direction",
+          "correct",
+          "score",
+          "played_at"
+        ],
+        "title": "RecentGameRecord"
+      },
+      "TradeRecord": {
+        "properties": {
+          "trade_id": {
+            "type": "integer",
+            "title": "Trade Id"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction"
+          },
+          "signal_time": {
+            "type": "string",
+            "title": "Signal Time"
+          },
+          "entry_time": {
+            "type": "string",
+            "title": "Entry Time"
+          },
+          "exit_time": {
+            "type": "string",
+            "title": "Exit Time"
+          },
+          "entry_price": {
+            "type": "number",
+            "title": "Entry Price"
+          },
+          "exit_price": {
+            "type": "number",
+            "title": "Exit Price"
+          },
+          "units": {
+            "type": "number",
+            "title": "Units"
+          },
+          "gross_pnl": {
+            "type": "number",
+            "title": "Gross Pnl"
+          },
+          "costs_paid": {
+            "type": "number",
+            "title": "Costs Paid"
+          },
+          "net_pnl": {
+            "type": "number",
+            "title": "Net Pnl"
+          },
+          "return_pct": {
+            "type": "number",
+            "title": "Return Pct"
+          },
+          "exit_reason": {
+            "type": "string",
+            "enum": [
+              "stop_loss",
+              "take_profit",
+              "hold_time",
+              "end_of_data",
+              "liquidation"
+            ],
+            "title": "Exit Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trade_id",
+          "direction",
+          "signal_time",
+          "entry_time",
+          "exit_time",
+          "entry_price",
+          "exit_price",
+          "units",
+          "gross_pnl",
+          "costs_paid",
+          "net_pnl",
+          "return_pct",
+          "exit_reason"
+        ],
+        "title": "TradeRecord"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

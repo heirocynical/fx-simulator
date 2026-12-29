@@ -1,0 +1,53 @@
+{
+  "data_source": "open_er_api+gold_api",
+  "delayed": true,
+  "delay_note": "Marked to market on delayed keyless feeds.",
+  "as_of": "2026-12-29T16:00:00Z",
+  "simulated": false,
+  "account_id": "default",
+  "starting_balance": 10000.0,
+  "cash_balance": 10042.5,
+  "equity": 10067.5,
+  "unrealized_pnl": 25.0,
+  "realized_pnl": 42.5,
+  "margin_used": 1066.0,
+  "free_margin": 9001.5,
+  "open_positions": [
+    {
+      "position_id": "pos-001",
+      "account_id": "default",
+      "pair": "EURUSD",
+      "direction": "long",
+      "units": 10000.0,
+      "leverage": 10.0,
+      "entry_price": 1.0635,
+      "current_price": 1.066,
+      "margin_required": 1063.5,
+      "unrealized_pnl": 25.0,
+      "unrealized_pnl_pct": 2.35,
+      "stop_loss": 1.055,
+      "take_profit": 1.08,
+      "opened_at": "2026-12-28T14:00:00Z",
+      "note": "Breakout practice trade",
+      "data_source": "open_er_api"
+    }
+  ],
+  "closed_trades": [
+    {
+      "position_id": "pos-000",
+      "account_id": "default",
+      "pair": "XAUUSD",
+      "direction": "long",
+      "units": 1.0,
+      "leverage": 5.0,
+      "entry_price": 3519.12,
+      "exit_price": 3561.62,
+      "realized_pnl": 42.5,
+      "return_pct": 6.04,
+      "opened_at": "2026-12-26T10:00:00Z",
+      "closed_at": "2026-12-28T12:00:00Z",
+      "note": "Gold trend test"
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}

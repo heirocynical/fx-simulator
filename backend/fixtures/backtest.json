@@ -1,0 +1,71 @@
+{
+  "data_source": "yfinance",
+  "delayed": true,
+  "delay_note": "Historical replay on delayed Yahoo Finance OHLC bars.",
+  "as_of": "2026-12-29T16:00:00Z",
+  "simulated": false,
+  "pair": "EURUSD",
+  "interval": "1d",
+  "strategy": "sma_crossover",
+  "same_bar_rule": "Conservative: if both stop-loss and take-profit lie within the same bar's high-low range, the stop-loss is assumed to trigger first.",
+  "execution_rule": "No lookahead: signals computed on bar t close are filled at bar t+1 open.",
+  "cost_assumptions": {
+    "spread_pips": 1.0,
+    "commission_per_trade": 0.0,
+    "slippage_pips": 0.2
+  },
+  "summary": {
+    "initial_capital": 10000.0,
+    "final_equity": 10245.5,
+    "net_pnl": 245.5,
+    "total_return_pct": 2.46,
+    "max_drawdown_pct": 1.85,
+    "total_trades": 6,
+    "winning_trades": 4,
+    "losing_trades": 2,
+    "win_rate_pct": 66.67,
+    "profit_factor": 2.15,
+    "avg_trade_pnl": 40.92,
+    "exposure_pct": 38.5,
+    "margin_call_events": 0,
+    "liquidated": false
+  },
+  "trades": [
+    {
+      "trade_id": 1,
+      "direction": "long",
+      "signal_time": "2026-11-05T00:00:00Z",
+      "entry_time": "2026-11-06T00:00:00Z",
+      "exit_time": "2026-11-16T00:00:00Z",
+      "entry_price": 1.062,
+      "exit_price": 1.0745,
+      "units": 10000.0,
+      "gross_pnl": 125.0,
+      "costs_paid": 1.2,
+      "net_pnl": 123.8,
+      "return_pct": 1.24,
+      "exit_reason": "hold_time"
+    }
+  ],
+  "equity_curve": [
+    {
+      "timestamp": "2026-11-05T00:00:00Z",
+      "equity": 10000.0,
+      "drawdown_pct": 0.0,
+      "position": "flat"
+    },
+    {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "equity": 9998.8,
+      "drawdown_pct": 0.01,
+      "position": "long"
+    },
+    {
+      "timestamp": "2026-11-16T00:00:00Z",
+      "equity": 10123.8,
+      "drawdown_pct": 0.0,
+      "position": "flat"
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}

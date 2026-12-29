@@ -1,0 +1,77 @@
+{
+  "data_source": "open_er_api+gold_api",
+  "delayed": true,
+  "delay_note": "Fiat rates updated daily via open.er-api.com; spot metals delayed a few seconds via gold-api.com.",
+  "as_of": "2026-12-29T16:00:00Z",
+  "simulated": false,
+  "base": "USD",
+  "quotes": [
+    {
+      "pair": "USDEUR",
+      "base": "USD",
+      "quote": "EUR",
+      "rate": 0.93791,
+      "asset_class": "fx",
+      "data_source": "open_er_api",
+      "delayed": true,
+      "delay_note": "Daily free-tier refresh",
+      "as_of": "2026-12-29T16:00:00Z"
+    },
+    {
+      "pair": "USDGBP",
+      "base": "USD",
+      "quote": "GBP",
+      "rate": 0.78236,
+      "asset_class": "fx",
+      "data_source": "open_er_api",
+      "delayed": true,
+      "delay_note": "Daily free-tier refresh",
+      "as_of": "2026-12-29T16:00:00Z"
+    },
+    {
+      "pair": "USDJPY",
+      "base": "USD",
+      "quote": "JPY",
+      "rate": 162.79,
+      "asset_class": "fx",
+      "data_source": "open_er_api",
+      "delayed": true,
+      "delay_note": "Daily free-tier refresh",
+      "as_of": "2026-12-29T16:00:00Z"
+    },
+    {
+      "pair": "XAUUSD",
+      "base": "XAU",
+      "quote": "USD",
+      "rate": 3561.62,
+      "asset_class": "metal",
+      "data_source": "gold_api",
+      "delayed": true,
+      "delay_note": "Spot metals, few seconds delay",
+      "as_of": "2026-12-29T16:00:00Z"
+    },
+    {
+      "pair": "XAGUSD",
+      "base": "XAG",
+      "quote": "USD",
+      "rate": 41.462,
+      "asset_class": "metal",
+      "data_source": "gold_api",
+      "delayed": true,
+      "delay_note": "Spot metals, few seconds delay",
+      "as_of": "2026-12-29T16:00:00Z"
+    },
+    {
+      "pair": "XPTUSD",
+      "base": "XPT",
+      "quote": "USD",
+      "rate": 1398.22,
+      "asset_class": "metal",
+      "data_source": "gold_api",
+      "delayed": true,
+      "delay_note": "Spot metals, few seconds delay",
+      "as_of": "2026-12-29T16:00:00Z"
+    }
+  ],
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}

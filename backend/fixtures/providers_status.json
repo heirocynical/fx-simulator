@@ -1,0 +1,57 @@
+{
+  "providers": [
+    {
+      "name": "frankfurter",
+      "url": "https://api.frankfurter.dev/v1",
+      "status": "ok",
+      "delay_note": "Daily ECB reference rates (~16:00 CET)",
+      "supports": [
+        "daily_history",
+        "latest_fx",
+        "currencies"
+      ],
+      "last_checked": "2026-12-29T16:00:00Z",
+      "latency_ms": 112.4,
+      "last_error": null
+    },
+    {
+      "name": "open_er_api",
+      "url": "https://open.er-api.com/v6/latest/USD",
+      "status": "ok",
+      "delay_note": "Updated once daily (free tier)",
+      "supports": [
+        "latest_fx_all_world"
+      ],
+      "last_checked": "2026-12-29T16:00:00Z",
+      "latency_ms": 94.1,
+      "last_error": null
+    },
+    {
+      "name": "gold_api",
+      "url": "https://api.gold-api.com/price/XAU",
+      "status": "ok",
+      "delay_note": "Near-real-time spot metals (few seconds delay)",
+      "supports": [
+        "latest_metals"
+      ],
+      "last_checked": "2026-12-29T16:00:00Z",
+      "latency_ms": 145.0,
+      "last_error": null
+    },
+    {
+      "name": "yfinance",
+      "url": "https://finance.yahoo.com",
+      "status": "ok",
+      "delay_note": "Delayed ~15 min; metals OHLC uses futures proxies (GC=F, SI=F, PL=F)",
+      "supports": [
+        "intraday_history",
+        "daily_history",
+        "metals_history"
+      ],
+      "last_checked": "2026-12-29T16:00:00Z",
+      "latency_ms": 320.5,
+      "last_error": null
+    }
+  ],
+  "checked_at": "2026-12-29T16:00:00Z"
+}
