@@ -541,3 +541,114 @@ class DocsListResponse(BaseModel):
 class DocDetailResponse(DocSummary):
     content_markdown: str
     disclaimer: str
+
+
+# --- Market news ---
+
+NewsCategory = Literal[
+    "central_bank",
+    "inflation",
+    "jobs",
+    "growth",
+    "trade",
+    "geopolitics",
+    "commodities",
+    "risk_sentiment",
+    "other",
+]
+NewsImpact = Literal["high", "med", "low"]
+
+
+class SentimentHint(BaseModel):
+    score: float = Field(..., ge=-1.0, le=1.0, description="Lexicon score from -1 to 1.")
+    label: Literal["positive", "negative", "neutral"]
+    heuristic: bool = Field(True, description="Always true: a keyword heuristic, not a model.")
+
+
+class NewsItem(BaseModel):
+    id: str = Field(..., description="Stable hash of the normalized URL.")
+    title: str
+    source: str = Field(..., description="Publisher name, e.g. 'Federal Reserve' or a domain.")
+    source_url: str = Field(..., description="Publisher homepage.")
+    url: str
+    published_at: str = Field(..., description="Publication time in UTC, ISO-8601 with Z.")
+    summary: str | None = Field(
+        None, description="Short excerpt from the feed description, at most ~300 characters."
+    )
+    instruments: list[str] = Field(default_factory=list)
+    currencies: list[str] = Field(default_factory=list)
+    category: NewsCategory = "other"
+    impact: NewsImpact = "low"
+    impact_reason: str = Field(..., description="Rule that determined the impact label.")
+    sentiment_hint: SentimentHint
+    provider: str = Field(..., description="Provider that supplied the item, e.g. 'fed', 'gdelt'.")
+
+
+class NewsProviderStatus(BaseModel):
+    provider: str
+    status: Literal["ok", "stale", "error", "disabled", "timeout"]
+    items: int = 0
+    cached: bool = False
+    error: str | None = None
+    fetched_at: str | None = None
+
+
+class NewsResponse(BaseModel):
+    data_source: str
+    delayed: bool = True
+    delay_note: str
+    as_of: str
+    count: int
+    total_matched: int
+    items: list[NewsItem]
+    providers: list[NewsProviderStatus]
+    sentiment_disclaimer: str
+    disclaimer: str
+
+
+class CalendarEvent(BaseModel):
+    id: str
+    time_utc: str = Field(..., description="Event time converted to UTC, ISO-8601 with Z.")
+    time_iso: str = Field(..., description="Event time as published, ISO-8601 with its offset.")
+    country: str = Field(..., description="Country code as published by the calendar.")
+    currency: str
+    title: str
+    impact: Literal["high", "med", "low", "holiday"]
+    forecast: str | None = None
+    previous: str | None = None
+    actual: str | None = None
+    source: str = "ForexFactory"
+
+
+class CalendarResponse(BaseModel):
+    data_source: str
+    delayed: bool = True
+    delay_note: str
+    as_of: str
+    stale: bool = False
+    count: int
+    events: list[CalendarEvent]
+    providers: list[NewsProviderStatus]
+    disclaimer: str
+
+
+class NewsSourceInfo(BaseModel):
+    provider: str
+    name: str
+    kind: Literal["api", "rss", "calendar"]
+    homepage: str
+    feed_url: str
+    attribution: str
+    terms_note: str
+    requires_key: bool = False
+    enabled: bool = True
+    ttl_seconds: int
+    status: Literal["ok", "stale", "error", "disabled", "timeout", "unknown"] = "unknown"
+    last_success_at: str | None = None
+    last_error: str | None = None
+    items: int | None = None
+
+
+class NewsSourcesResponse(BaseModel):
+    sources: list[NewsSourceInfo]
+    disclaimer: str

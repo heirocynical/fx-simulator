@@ -14,11 +14,13 @@ from backend.engine.game import ChartGameStore
 from backend.engine.indicators import compute_indicators
 from backend.engine.montecarlo import run_montecarlo
 from backend.engine.paper import PaperTradingStore
+from backend.news.service import NewsService, parse_since
 from backend.providers.base import ProviderError
 from backend.providers.registry import MarketDataService, normalize_pair
 from backend.schemas import (
     BacktestRequest,
     BacktestResponse,
+    CalendarResponse,
     DocDetailResponse,
     DocsListResponse,
     GameRevealRequest,
@@ -32,6 +34,10 @@ from backend.schemas import (
     MetaResponse,
     MonteCarloRequest,
     MonteCarloResponse,
+    NewsCategory,
+    NewsImpact,
+    NewsResponse,
+    NewsSourcesResponse,
     OHLCBar,
     PaperOpenRequest,
     PaperPortfolioResponse,
@@ -61,6 +67,7 @@ app.state.market = MarketDataService()
 app.state.paper = PaperTradingStore()
 app.state.game = ChartGameStore()
 app.state.docs = DocsService()
+app.state.news = NewsService()
 
 
 def _market() -> MarketDataService:
@@ -77,6 +84,10 @@ def _game() -> ChartGameStore:
 
 def _docs() -> DocsService:
     return app.state.docs
+
+
+def _news() -> NewsService:
+    return app.state.news
 
 
 @app.get("/api/meta", response_model=MetaResponse, tags=["meta"])
@@ -340,3 +351,54 @@ async def get_doc(slug: str) -> DocDetailResponse:
 @app.get("/health", tags=["meta"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "time": datetime.now(UTC).isoformat()}
+
+
+@app.get("/api/news", response_model=NewsResponse, tags=["news"])
+async def get_news(
+    instrument: str | None = Query(
+        None, description="Pair such as EURUSD or XAUUSD, or a currency such as JPY.", max_length=12
+    ),
+    category: NewsCategory | None = Query(None),
+    impact: NewsImpact | None = Query(None),
+    source: str | None = Query(None, description="Provider id (e.g. fed, gdelt) or source name."),
+    since: str | None = Query(None, description="ISO-8601 date or datetime; keep newer items."),
+    limit: int = Query(50, ge=1, le=200),
+    q: str | None = Query(None, description="Case-insensitive text search in title and summary."),
+    refresh: bool = Query(
+        False, description="Bypass fresh caches (still subject to provider limits)."
+    ),
+) -> NewsResponse:
+    try:
+        since_utc = parse_since(since)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        return await _news().get_news(
+            instrument=instrument,
+            category=category,
+            impact=impact,
+            source=source,
+            since=since_utc,
+            limit=limit,
+            q=q,
+            refresh=refresh,
+        )
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/news/calendar", response_model=CalendarResponse, tags=["news"])
+async def get_news_calendar(
+    currency: str | None = Query(None, description="Currency code or comma-separated codes."),
+    impact: str | None = Query(None, pattern="^(high|med|low|holiday)$"),
+    refresh: bool = Query(False),
+) -> CalendarResponse:
+    try:
+        return await _news().get_calendar(currency=currency, impact=impact, refresh=refresh)
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/news/sources", response_model=NewsSourcesResponse, tags=["news"])
+async def get_news_sources() -> NewsSourcesResponse:
+    return _news().sources()
