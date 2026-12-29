@@ -36,6 +36,35 @@ Every market-data and simulation response includes:
 | `GET` | `/api/docs` | `docs_list.json` | List of learning guides; optional `?category=` filter |
 | `GET` | `/api/docs/{slug}` | `doc_detail.json` | Single learning guide in Markdown |
 
+## Latest rates
+
+- Omit `symbols` to get the default set: EUR, GBP, JPY, CHF, CAD, AUD, NZD, MXN, XAU, XAG, XPT.
+- `GET /api/rates/latest?symbols=ALL` returns every available instrument (168 with the USD base). The value is case-insensitive.
+- Because `ALL` is reserved for this purpose, request only the Albanian lek with a six-letter pair, for example `symbols=USDALL` (or `EURALL` with `base=EUR`). Currencies are returned relative to the requested base, for example `USDEUR` with `base=USD`. Metals are always quoted in USD.
+- Changes and sparklines are optional and computed only when requested: `GET /api/rates/latest?symbols=ALL&include=change,sparkline`. Request `include=change` or `include=sparkline` for just one of them. Unknown `include` values return HTTP 422.
+
+| Quote field | Type | Meaning |
+|---|---|---|
+| `change_24h` | number or null | Last daily close minus the previous daily close, in quote units |
+| `change_pct_24h` | number or null | The same change in percent (`1.5` means +1.5%) |
+| `sparkline` | number[] or null | Up to 30 recent daily closes, oldest first |
+| `sparkline_interval` | string or null | `"1d"` when change or sparkline data is present |
+| `sparkline_source` | string or null | `"frankfurter"` or `"yfinance"` |
+| `sparkline_is_proxy` | boolean or null | `true` for metals futures data; the UI should disclose this |
+
+These fields are `null` when not requested or when fewer than two daily values are available. Missing trend data does not fail the request. The `24h` fields are approximations: they compare two consecutive observations from the same daily series, not the latest live quote against a point exactly 24 hours earlier. After a weekend or holiday the previous observation can be older, and the latest observation may be from the current day.
+
+They are lazy to keep default requests fast. When requested, the backend fetches one batch of Frankfurter v2 daily rates (falling back to v1) and, if metals are included, one batched yfinance download for all three metals. Metals fall back to Frankfurter v2. The number of upstream requests does not grow with the number of quotes. Results are cached on disk for one hour; failures are cached for two minutes. Fetching has a 12-second overall timeout, with one possible additional fallback for metals-only requests.
+
+`backend/fixtures/rates_latest.json` shows the enriched response (`include=change,sparkline`).
+
+## Chart game
+
+- `/api/game/round` includes `is_proxy` (`boolean`) and `proxy_note` (`string` or `null`) for every instrument. For XAUUSD, XAGUSD, and XPTUSD, and for any other proxy instrument, `is_proxy` is `true` and `proxy_note` explains the source. The UI should display this note. For direct data, the values are `false` and `null`. The note contains no dates. `/api/game/reveal` repeats both fields.
+- Only `/api/game/reveal` returns `visible_dates`: timestamps corresponding one-to-one and in order to the round's `visible_bars`. The last entry equals `cutoff_date`. For a round created before this field was added, it is `null`. Existing SQLite databases are migrated automatically.
+- `/api/game/round` never returns `visible_dates`, `cutoff_date`, or timestamps on individual bars. Its existing `as_of` field describes the dataset as a whole, not the selected window.
+- `backend/fixtures/game_round.json` is a direct FX example; `backend/fixtures/game_round_proxy.json` is a gold example with proxy disclosure.
+
 ## Important Engine Guarantees
 
 1. **No Lookahead:** Signals computed on bar `t` close are filled at bar `t+1` open.

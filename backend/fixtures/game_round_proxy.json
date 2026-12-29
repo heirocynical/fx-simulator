@@ -1,0 +1,138 @@
+{
+  "data_source": "yfinance",
+  "delayed": true,
+  "delay_note": "Hidden historical window (Delayed ~15 min via Yahoo Finance. COMEX Gold Futures (GC=F) proxy via Yahoo Finance \u2014 not spot XAU.)",
+  "as_of": "2026-12-29T16:00:00Z",
+  "simulated": false,
+  "round_id": "rnd-fixture-002",
+  "pair": "XAUUSD",
+  "interval": "1d",
+  "horizon_bars": 10,
+  "last_close": 3558.39,
+  "visible_bars": [
+    {
+      "bar_index": 0,
+      "open": 3498.0,
+      "high": 3507.9,
+      "low": 3491.4,
+      "close": 3502.95,
+      "volume": null
+    },
+    {
+      "bar_index": 1,
+      "open": 3501.96,
+      "high": 3511.86,
+      "low": 3495.36,
+      "close": 3506.91,
+      "volume": null
+    },
+    {
+      "bar_index": 2,
+      "open": 3505.92,
+      "high": 3515.82,
+      "low": 3499.32,
+      "close": 3510.87,
+      "volume": null
+    },
+    {
+      "bar_index": 3,
+      "open": 3509.88,
+      "high": 3519.78,
+      "low": 3503.28,
+      "close": 3514.83,
+      "volume": null
+    },
+    {
+      "bar_index": 4,
+      "open": 3513.84,
+      "high": 3523.74,
+      "low": 3507.24,
+      "close": 3518.79,
+      "volume": null
+    },
+    {
+      "bar_index": 5,
+      "open": 3517.8,
+      "high": 3527.7,
+      "low": 3511.2,
+      "close": 3522.75,
+      "volume": null
+    },
+    {
+      "bar_index": 6,
+      "open": 3521.76,
+      "high": 3531.66,
+      "low": 3515.16,
+      "close": 3526.71,
+      "volume": null
+    },
+    {
+      "bar_index": 7,
+      "open": 3525.72,
+      "high": 3535.62,
+      "low": 3519.12,
+      "close": 3530.67,
+      "volume": null
+    },
+    {
+      "bar_index": 8,
+      "open": 3529.68,
+      "high": 3539.58,
+      "low": 3523.08,
+      "close": 3534.63,
+      "volume": null
+    },
+    {
+      "bar_index": 9,
+      "open": 3533.64,
+      "high": 3543.54,
+      "low": 3527.04,
+      "close": 3538.59,
+      "volume": null
+    },
+    {
+      "bar_index": 10,
+      "open": 3537.6,
+      "high": 3547.5,
+      "low": 3531.0,
+      "close": 3542.55,
+      "volume": null
+    },
+    {
+      "bar_index": 11,
+      "open": 3541.56,
+      "high": 3551.46,
+      "low": 3534.96,
+      "close": 3546.51,
+      "volume": null
+    },
+    {
+      "bar_index": 12,
+      "open": 3545.52,
+      "high": 3555.42,
+      "low": 3538.92,
+      "close": 3550.47,
+      "volume": null
+    },
+    {
+      "bar_index": 13,
+      "open": 3549.48,
+      "high": 3559.38,
+      "low": 3542.88,
+      "close": 3554.43,
+      "volume": null
+    },
+    {
+      "bar_index": 14,
+      "open": 3553.44,
+      "high": 3563.34,
+      "low": 3546.84,
+      "close": 3558.39,
+      "volume": null
+    }
+  ],
+  "hints": null,
+  "is_proxy": true,
+  "proxy_note": "COMEX Gold Futures (GC=F) proxy via Yahoo Finance \u2014 not spot XAU.",
+  "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
+}
