@@ -290,6 +290,8 @@ async def start_game_round(payload: GameRoundRequest) -> GameRoundResponse:
             delayed=hist.delayed,
             delay_note=hist.delay_note,
             as_of=hist.as_of,
+            is_proxy=hist.is_proxy,
+            proxy_note=hist.proxy_note,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

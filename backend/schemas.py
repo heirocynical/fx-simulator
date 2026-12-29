@@ -427,6 +427,12 @@ class GameRoundResponse(DataMetadata):
     last_close: float
     visible_bars: list[AnonymousBar]
     hints: GameHints | None = None
+    is_proxy: bool = Field(
+        False, description="True when the round uses proxy data, such as metals futures."
+    )
+    proxy_note: str | None = Field(
+        None, description="Explanation of the proxy data; contains no dates."
+    )
     disclaimer: str
 
 
@@ -494,6 +500,15 @@ class GameRevealResponse(BaseModel):
     correct: bool
     score: float = Field(..., ge=0.0, le=100.0)
     cutoff_date: str
+    visible_dates: list[str] | None = Field(
+        None,
+        description=(
+            "Timestamps of the bars that were visible before the reveal, in the same order. "
+            "Returned only after the reveal; null for rounds created before this field existed."
+        ),
+    )
+    is_proxy: bool = False
+    proxy_note: str | None = None
     revealed_bars: list[OHLCBar]
     feedback: str
     stats: GameStatsResponse
