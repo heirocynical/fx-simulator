@@ -34,12 +34,12 @@ export type AnchorToPixel = (anchor: DrawingAnchor) => PixelPoint | null;
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
 
 export const DRAWING_COLORS = [
-  { name: "Teal", value: "#2dd4bf" },
-  { name: "Amber", value: "#fbbf24" },
-  { name: "Rose", value: "#fb7185" },
+  { name: "Amber", value: "#f59e0b" },
   { name: "Sky", value: "#38bdf8" },
+  { name: "Rose", value: "#fb7185" },
   { name: "Violet", value: "#a78bfa" },
   { name: "Emerald", value: "#34d399" },
+  { name: "Silver", value: "#d4d4d8" },
 ] as const;
 
 export function strokeDashArray(style: LineStyleType): string | undefined {

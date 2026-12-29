@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "../api/client";
-import { FALLBACK_DISCLAIMER, FALLBACK_SIM_WARNING } from "../api/mockAdapter";
+import { FALLBACK_DISCLAIMER, FALLBACK_SIM_WARNING } from "../api/constants";
 import type { MetaResponse } from "../api/types";
 import { useTheme } from "../lib/themeContext";
 import { DisclaimerBanner } from "./ui/ProvenanceBar";

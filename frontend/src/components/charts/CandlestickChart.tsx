@@ -15,6 +15,7 @@ import {
   GitCommitHorizontal,
   Minus,
   MousePointer2,
+  Palette,
   Pencil,
   SlidersHorizontal,
   Square,
@@ -104,6 +105,7 @@ export function CandlestickChart({
   }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
   const [draft, setDraft] = useState<DrawingItem | null>(null);
   const draftRef = useRef<DrawingItem | null>(null);
   const updateDraft = (next: DrawingItem | null) => { draftRef.current = next; setDraft(next); };
@@ -147,29 +149,53 @@ export function CandlestickChart({
     setSelectedId(null);
   }, [selectedId, drawings, commitDrawings]);
 
-  // Keyboard shortcuts: Delete/Backspace to delete selected, Ctrl/Cmd+Z to undo, Escape to select
+  // Keyboard shortcuts: V/Esc select, T trend, H hline, R ray, Z zone, F fib, P path, Cmd/Ctrl+Z undo, Del delete
   useEffect(() => {
     if (!enableDrawing) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && key === "z") {
         e.preventDefault();
         handleUndo();
-      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
         e.preventDefault();
         handleDeleteSelected();
-      } else if (e.key === "Escape") {
+      } else if (e.key === "Escape" || key === "v") {
         setTool("select");
         updateDraft(null);
         setSelectedId(null);
+        setStyleOpen(false);
+      } else if (key === "t") {
+        setTool("trendline");
+      } else if (key === "h") {
+        setTool("hline");
+      } else if (key === "r") {
+        setTool("ray");
+      } else if (key === "z") {
+        setTool("zone");
+      } else if (key === "f") {
+        setTool("fib");
+      } else if (key === "p" && enablePredictedPath) {
+        setTool("path");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [enableDrawing, handleUndo, handleDeleteSelected, selectedId]);
+  }, [enableDrawing, enablePredictedPath, handleUndo, handleDeleteSelected, selectedId]);
 
   const practiceTimeRef = useRef(practiceTime);
   useEffect(() => {
@@ -182,10 +208,10 @@ export function CandlestickChart({
     if (!el) return;
 
     const isLight = theme === "light";
-    const bg = isLight ? "#ffffff" : "#0c1322";
-    const textColor = isLight ? "#475569" : "#9eb0c9";
-    const gridColor = isLight ? "#e2e8f0" : "#1b2840";
-    const upColor = isLight ? "#047857" : "#34d399";
+    const bg = isLight ? "#ffffff" : "#0c0c0e";
+    const textColor = isLight ? "#52525c" : "#9898a6";
+    const gridColor = isLight ? "#ece9e1" : "#1b1b20";
+    const upColor = isLight ? "#1d4ed8" : "#38bdf8";
     const downColor = isLight ? "#be123c" : "#fb7185";
 
     const chart = createChart(el, {
@@ -224,8 +250,8 @@ export function CandlestickChart({
           : {}),
       },
       crosshair: {
-        vertLine: { color: isLight ? "#0f766e" : "#2dd4bf", width: 1, style: LineStyle.Dashed },
-        horzLine: { color: isLight ? "#0f766e" : "#2dd4bf", width: 1, style: LineStyle.Dashed },
+        vertLine: { color: isLight ? "#b45309" : "#f59e0b", width: 1, style: LineStyle.Dashed },
+        horzLine: { color: isLight ? "#b45309" : "#f59e0b", width: 1, style: LineStyle.Dashed },
       },
     });
 
@@ -563,15 +589,20 @@ export function CandlestickChart({
     ? [...drawings.filter((d) => d.id !== draft.id), draft]
     : drawings;
 
-  const toolsList: Array<{ id: DrawingTool; label: string; icon: typeof MousePointer2 }> = [
-    { id: "select", label: "Select / Move", icon: MousePointer2 },
-    { id: "trendline", label: "Trend Line", icon: TrendingUp },
-    { id: "hline", label: "Horizontal S/R", icon: Minus },
-    { id: "ray", label: "Ray", icon: ArrowUpRight },
-    { id: "zone", label: "Zone", icon: Square },
-    { id: "fib", label: "Fib Retracement", icon: SlidersHorizontal },
+  const toolsList: Array<{
+    id: DrawingTool;
+    label: string;
+    shortcut: string;
+    icon: typeof MousePointer2;
+  }> = [
+    { id: "select", label: "Select / Move", shortcut: "V", icon: MousePointer2 },
+    { id: "trendline", label: "Trend Line", shortcut: "T", icon: TrendingUp },
+    { id: "hline", label: "Horizontal S/R", shortcut: "H", icon: Minus },
+    { id: "ray", label: "Ray", shortcut: "R", icon: ArrowUpRight },
+    { id: "zone", label: "Zone", shortcut: "Z", icon: Square },
+    { id: "fib", label: "Fib Retracement", shortcut: "F", icon: SlidersHorizontal },
     ...(enablePredictedPath
-      ? [{ id: "path" as const, label: "Predicted Path", icon: Pencil }]
+      ? [{ id: "path" as const, label: "Predicted Path", shortcut: "P", icon: Pencil }]
       : []),
   ];
 
@@ -579,122 +610,187 @@ export function CandlestickChart({
   const overlayInteractive = enableDrawing && (tool !== "select" || drawings.length > 0);
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      {enableDrawing && (
-        <div
-          role="toolbar"
-          aria-label="Chart drawing tools"
-          className="fx-card-subtle flex flex-wrap items-center gap-1.5 p-2"
-        >
-          {/* Tool buttons */}
-          <div className="flex flex-wrap items-center gap-1">
-            {toolsList.map(({ id, label, icon: Icon }) => {
+    <div className="flex w-full flex-col gap-1.5">
+      {/* Unified Hairline Chart Frame: TradingView-style vertical dock (desktop) / scroll strip (mobile) + Canvas */}
+      <div
+        className="relative flex w-full flex-col overflow-visible rounded-[var(--radius-md)] border sm:flex-row"
+        style={{ borderColor: "var(--line)", background: "var(--chart-bg)" }}
+      >
+        {enableDrawing && (
+          <div
+            role="toolbar"
+            aria-label="Chart drawing tools"
+            className="relative z-20 flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b px-1.5 py-1.5 sm:w-11 sm:flex-col sm:overflow-visible sm:border-r sm:border-b-0 sm:px-1 sm:py-2"
+            style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+          >
+            {toolsList.map(({ id, label, shortcut, icon: Icon }) => {
               const active = tool === id;
               return (
                 <button
                   key={id}
                   type="button"
+                  aria-label={label}
                   aria-pressed={active}
-                  onClick={() => setTool(id)}
-                  className="fx-btn px-2 py-1 text-xs"
+                  title={label + " (" + shortcut + ")"}
+                  onClick={() => {
+                    setTool(id);
+                    setStyleOpen(false);
+                  }}
+                  className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border transition-colors"
                   style={{
-                    background: active ? "var(--accent-soft)" : "var(--card)",
-                    borderColor: active ? "var(--accent)" : "var(--line)",
+                    background: active ? "var(--accent-soft)" : "transparent",
+                    borderColor: active ? "var(--accent)" : "transparent",
                     color: active ? "var(--accent)" : "var(--text-soft)",
                   }}
                 >
-                  <Icon size={13} aria-hidden="true" />
-                  <span>{label}</span>
+                  <Icon size={15} aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="font-mono-num pointer-events-none absolute right-0.5 bottom-0 text-[8px] leading-none opacity-65"
+                  >
+                    {shortcut}
+                  </span>
                 </button>
               );
             })}
-          </div>
 
-          <span className="hidden h-5 w-px sm:inline-block" style={{ background: "var(--line)" }} />
+            <span
+              className="mx-0.5 h-5 w-px shrink-0 sm:mx-0 sm:my-1 sm:h-px sm:w-6"
+              style={{ background: "var(--line)" }}
+            />
 
-          {/* Line style picker */}
-          <div className="flex items-center gap-1" role="group" aria-label="Line style">
-            {(["solid", "dashed", "dotted"] as const).map((st) => (
+            {/* Compact Style & Color Popover Trigger */}
+            <div className="relative shrink-0">
               <button
-                key={st}
                 type="button"
-                aria-pressed={lineStyle === st}
-                onClick={() => {
-                  setLineStyle(st);
-                  if (selectedId) {
-                    commitDrawings(
-                      drawings.map((d) => (d.id === selectedId ? { ...d, style: st } : d))
-                    );
-                  }
-                }}
-                className="fx-btn px-2 py-1 text-[11px] capitalize"
+                aria-label="Line style and color"
+                aria-expanded={styleOpen}
+                title="Line style & color"
+                onClick={() => setStyleOpen((v) => !v)}
+                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border transition-colors"
                 style={{
-                  background: lineStyle === st ? "var(--accent-soft)" : "var(--card)",
-                  borderColor: lineStyle === st ? "var(--accent)" : "var(--line)",
+                  background: styleOpen ? "var(--card-elevated)" : "transparent",
+                  borderColor: styleOpen ? "var(--line-strong)" : "transparent",
+                  color: "var(--text-soft)",
                 }}
               >
-                <GitCommitHorizontal size={11} aria-hidden="true" />
-                {st}
+                <Palette size={14} aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 bottom-1 h-2 w-2 rounded-full border"
+                  style={{ background: color, borderColor: "var(--panel)" }}
+                />
               </button>
-            ))}
-          </div>
 
-          {/* Color swatches */}
-          <div className="flex items-center gap-1" role="group" aria-label="Drawing color">
-            {DRAWING_COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                aria-label={"Color " + c.name}
-                aria-pressed={color === c.value}
-                onClick={() => {
-                  setColor(c.value);
-                  if (selectedId) {
-                    commitDrawings(
-                      drawings.map((d) => (d.id === selectedId ? { ...d, color: c.value } : d))
-                    );
-                  }
-                }}
-                className="h-5 w-5 rounded-full border-2"
-                style={{
-                  background: c.value,
-                  borderColor: color === c.value ? "var(--text)" : "transparent",
-                  cursor: "pointer",
-                }}
-              />
-            ))}
-          </div>
+              {styleOpen && (
+                <div
+                  role="region"
+                  aria-label="Drawing style and color options"
+                  className="fixed left-3 z-30 mt-1 flex w-52 flex-col gap-2.5 rounded-[var(--radius-md)] border p-2.5 sm:absolute sm:top-0 sm:left-11 sm:mt-0"
+                  style={{
+                    background: "var(--panel)",
+                    borderColor: "var(--line-strong)",
+                    boxShadow: "var(--shadow-float)",
+                  }}
+                >
+                  <div>
+                    <div className="fx-eyebrow mb-1.5">Line Style</div>
+                    <div className="grid grid-cols-3 gap-1" role="group" aria-label="Line style">
+                      {(["solid", "dashed", "dotted"] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          aria-pressed={lineStyle === st}
+                          onClick={() => {
+                            setLineStyle(st);
+                            if (selectedId) {
+                              commitDrawings(
+                                drawings.map((d) => (d.id === selectedId ? { ...d, style: st } : d))
+                              );
+                            }
+                          }}
+                          className="fx-btn px-1.5 py-1 text-[11px] capitalize"
+                          style={{
+                            background: lineStyle === st ? "var(--accent-soft)" : "var(--bg-subtle)",
+                            borderColor: lineStyle === st ? "var(--accent)" : "var(--line)",
+                            color: lineStyle === st ? "var(--accent)" : "var(--text-soft)",
+                          }}
+                        >
+                          <GitCommitHorizontal size={10} aria-hidden="true" />
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="fx-eyebrow mb-1.5">Stroke Color</div>
+                    <div className="flex items-center gap-1.5" role="group" aria-label="Drawing color">
+                      {DRAWING_COLORS.map((c) => (
+                        <button
+                          key={c.value}
+                          type="button"
+                          aria-label={"Color " + c.name}
+                          aria-pressed={color === c.value}
+                          onClick={() => {
+                            setColor(c.value);
+                            if (selectedId) {
+                              commitDrawings(
+                                drawings.map((d) => (d.id === selectedId ? { ...d, color: c.value } : d))
+                              );
+                            }
+                          }}
+                          className="h-5 w-5 cursor-pointer rounded-full border-2"
+                          style={{
+                            background: c.value,
+                            borderColor: color === c.value ? "var(--text)" : "transparent",
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
-          {/* Undo, Delete, Clear All */}
-          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <span
+              className="mx-0.5 h-5 w-px shrink-0 sm:mx-0 sm:my-1 sm:h-px sm:w-6"
+              style={{ background: "var(--line)" }}
+            />
+
+            {/* Undo / Delete / Clear */}
             <button
               type="button"
               onClick={handleUndo}
               disabled={undoState.past.length === 0}
-              className="fx-btn px-2 py-1 text-xs"
-              title="Undo last drawing action (Ctrl/Cmd+Z)"
+              aria-label="Undo"
+              title="Undo (Ctrl/Cmd+Z)"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+              style={{ color: "var(--text-soft)" }}
             >
-              <Undo2 size={13} aria-hidden="true" />
-              Undo
+              <Undo2 size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleDeleteSelected}
               disabled={!selectedId}
-              className="fx-btn px-2 py-1 text-xs"
-              title="Delete selected drawing (Delete/Backspace)"
+              aria-label="Delete"
+              title="Delete selected (Del/Backspace)"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+              style={{ color: selectedId ? "var(--bad)" : "var(--text-soft)" }}
             >
-              <Trash2 size={13} aria-hidden="true" />
-              Delete
+              <Trash2 size={14} aria-hidden="true" />
             </button>
             {drawings.length > 0 &&
               (!confirmClear ? (
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}
-                  className="fx-btn px-2 py-1 text-xs"
+                  aria-label="Clear All"
+                  title="Clear all drawings"
+                  className="font-mono-num flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border px-1.5 text-[10px] font-semibold sm:w-8 sm:px-0"
+                  style={{ borderColor: "var(--line)", color: "var(--muted)" }}
                 >
-                  Clear All
+                  CLR
                 </button>
               ) : (
                 <button
@@ -704,31 +800,32 @@ export function CandlestickChart({
                     setSelectedId(null);
                     setConfirmClear(false);
                   }}
-                  className="fx-btn px-2 py-1 text-xs"
+                  aria-label="Confirm Clear"
+                  title={"Confirm clear " + String(drawings.length) + " drawings"}
+                  className="font-mono-num flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] border px-1.5 text-[10px] font-bold sm:w-8 sm:px-0"
                   style={{
                     borderColor: "var(--bad)",
                     background: "var(--bad-bg)",
                     color: "var(--bad)",
                   }}
                 >
-                  Confirm Clear ({drawings.length})
+                  OK?
                 </button>
               ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Chart + Time/Price Anchored SVG Drawing Overlay */}
-      <div
-        className="relative w-full overflow-hidden rounded-lg border"
-        style={{ height, borderColor: "var(--line)", background: "var(--chart-bg)" }}
-      >
+        {/* Chart + Time/Price Anchored SVG Drawing Overlay */}
         <div
-          ref={containerRef}
-          role="img"
-          aria-label={ariaLabel}
-          className="h-full w-full"
-        />
+          className="relative min-w-0 flex-1 overflow-hidden"
+          style={{ height, background: "var(--chart-bg)" }}
+        >
+          <div
+            ref={containerRef}
+            role="img"
+            aria-label={ariaLabel}
+            className="h-full w-full"
+          />
 
         {enableDrawing && (
           <svg
@@ -909,6 +1006,7 @@ export function CandlestickChart({
             })}
           </svg>
         )}
+        </div>
       </div>
 
       {practiceTime && (
