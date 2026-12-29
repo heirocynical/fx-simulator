@@ -131,10 +131,28 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT",
+              "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT. ALL (case-insensitive) returns every instrument; omit for the default set. Use a six-letter pair such as USDALL for the Albanian lek only.",
               "title": "Symbols"
             },
-            "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT"
+            "description": "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT. ALL (case-insensitive) returns every instrument; omit for the default set. Use a six-letter pair such as USDALL for the Albanian lek only."
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional comma-separated extras: change, sparkline. Both use cached daily closes; omitted extras are null.",
+              "title": "Include"
+            },
+            "description": "Optional comma-separated extras: change, sparkline. Both use cached daily closes; omitted extras are null."
           }
         ],
         "responses": {
@@ -1602,6 +1620,37 @@
             "type": "string",
             "title": "Cutoff Date"
           },
+          "visible_dates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible Dates",
+            "description": "Timestamps of the bars that were visible before the reveal, in the same order. Returned only after the reveal; null for rounds created before this field existed."
+          },
+          "is_proxy": {
+            "type": "boolean",
+            "title": "Is Proxy",
+            "default": false
+          },
+          "proxy_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Note"
+          },
           "revealed_bars": {
             "items": {
               "$ref": "#/components/schemas/OHLCBar"
@@ -1765,6 +1814,24 @@
                 "type": "null"
               }
             ]
+          },
+          "is_proxy": {
+            "type": "boolean",
+            "title": "Is Proxy",
+            "description": "True when the round uses proxy data, such as metals futures.",
+            "default": false
+          },
+          "proxy_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxy Note",
+            "description": "Explanation of the proxy data; contains no dates."
           },
           "disclaimer": {
             "type": "string",
@@ -3254,6 +3321,81 @@
           "as_of": {
             "type": "string",
             "title": "As Of"
+          },
+          "change_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change 24H",
+            "description": "Approximate daily change: latest daily close minus the previous daily close. Only with include=change; null if unavailable."
+          },
+          "change_pct_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct 24H",
+            "description": "change_24h as a percentage of the previous daily close (1.5 = 1.5%)."
+          },
+          "sparkline": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparkline",
+            "description": "Up to 30 recent daily closes, oldest first. Only with include=sparkline."
+          },
+          "sparkline_interval": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparkline Interval",
+            "description": "'1d' when change or sparkline data is present; otherwise null."
+          },
+          "sparkline_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparkline Source",
+            "description": "Provider of the daily series used for change and sparkline."
+          },
+          "sparkline_is_proxy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparkline Is Proxy",
+            "description": "True when the daily series is a metals futures proxy."
           }
         },
         "type": "object",

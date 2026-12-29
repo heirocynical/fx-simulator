@@ -108,12 +108,35 @@ async def get_providers_status() -> ProvidersStatusResponse:
 async def get_latest_rates(
     base: str = Query("USD", min_length=3, max_length=3),
     symbols: str | None = Query(
-        None, description="Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT"
+        None,
+        description=(
+            "Comma-separated quote symbols, e.g. EUR,GBP,JPY,XAU,XAG,XPT. "
+            "ALL (case-insensitive) returns every instrument; omit for the default set. "
+            "Use a six-letter pair such as USDALL for the Albanian lek only."
+        ),
+    ),
+    include: str | None = Query(
+        None,
+        description=(
+            "Optional comma-separated extras: change, sparkline. "
+            "Both use cached daily closes; omitted extras are null."
+        ),
     ),
 ) -> LatestRatesResponse:
     sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    extras = {s.strip().lower() for s in (include or "").split(",") if s.strip()}
+    unknown = extras - {"change", "sparkline"}
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown include value(s): {', '.join(sorted(unknown))}. "
+            "Use 'change' and/or 'sparkline'.",
+        )
     try:
-        return await _market().get_latest_rates(base=base.upper(), symbols=sym_list)
+        result = await _market().get_latest_rates(base=base.upper(), symbols=sym_list)
+        if extras:
+            result = await _market().include_trends(result, extras)
+        return result
     except ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -267,6 +290,8 @@ async def start_game_round(payload: GameRoundRequest) -> GameRoundResponse:
             delayed=hist.delayed,
             delay_note=hist.delay_note,
             as_of=hist.as_of,
+            is_proxy=hist.is_proxy,
+            proxy_note=hist.proxy_note,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

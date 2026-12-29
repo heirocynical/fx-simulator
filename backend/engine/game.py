@@ -55,7 +55,9 @@ class ChartGameStore:
                     entry_price REAL NOT NULL,
                     hidden_bars_json TEXT NOT NULL,
                     revealed INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    visible_dates_json TEXT,
+                    proxy_json TEXT
                 );
                 CREATE TABLE IF NOT EXISTS plays (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,6 +79,12 @@ class ChartGameStore:
                 """
             )
 
+        with self._connect() as conn:
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(rounds)")}
+            for name in ("visible_dates_json", "proxy_json"):
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE rounds ADD COLUMN {name} TEXT")
+
     def create_round(
         self,
         bars: list[dict[str, Any]],
@@ -86,6 +94,8 @@ class ChartGameStore:
         delayed: bool,
         delay_note: str,
         as_of: str,
+        is_proxy: bool = False,
+        proxy_note: str | None = None,
     ) -> GameRoundResponse:
         min_needed = req.lookback_bars + req.horizon_bars
         if len(bars) < min_needed:
@@ -111,8 +121,9 @@ class ChartGameStore:
                 """
                 INSERT INTO rounds (
                     round_id, user_id, pair, interval, horizon_bars,
-                    cutoff_date, entry_price, hidden_bars_json, revealed, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    cutoff_date, entry_price, hidden_bars_json, revealed, created_at,
+                    visible_dates_json, proxy_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                 """,
                 (
                     round_id,
@@ -124,6 +135,10 @@ class ChartGameStore:
                     entry_price,
                     json.dumps(hidden_slice),
                     utc_now_iso(),
+                    json.dumps([b["timestamp"] for b in visible_slice]),
+                    json.dumps(
+                        {"is_proxy": is_proxy, "proxy_note": proxy_note if is_proxy else None}
+                    ),
                 ),
             )
 
@@ -161,6 +176,8 @@ class ChartGameStore:
             last_close=round(entry_price, 6),
             visible_bars=anon_bars,
             hints=hints,
+            is_proxy=is_proxy,
+            proxy_note=proxy_note if is_proxy else None,
             disclaimer=DISCLAIMER,
         )
 
@@ -267,6 +284,10 @@ class ChartGameStore:
             )
 
         revealed_bars = [OHLCBar(**b) for b in hidden_bars_raw]
+        proxy = json.loads(row["proxy_json"]) if row["proxy_json"] else {}
+        visible_dates = (
+            json.loads(row["visible_dates_json"]) if row["visible_dates_json"] else None
+        )
         stats = self.get_stats(req.user_id)
         return GameRevealResponse(
             round_id=req.round_id,
@@ -281,6 +302,9 @@ class ChartGameStore:
             correct=correct,
             score=score,
             cutoff_date=row["cutoff_date"],
+            visible_dates=visible_dates,
+            is_proxy=bool(proxy.get("is_proxy", False)),
+            proxy_note=proxy.get("proxy_note"),
             revealed_bars=revealed_bars,
             feedback=feedback,
             stats=stats,

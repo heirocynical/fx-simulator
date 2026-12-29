@@ -200,5 +200,7 @@
       }
     ]
   },
+  "is_proxy": false,
+  "proxy_note": null,
   "disclaimer": "Educational only, not financial advice. Trading forex and leveraged products carries a high risk of loss. Most retail forex and CFD accounts lose money. Structured practice does not guarantee profitability or trading proficiency."
 }
