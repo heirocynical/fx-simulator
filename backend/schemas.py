@@ -554,6 +554,7 @@ NewsCategory = Literal[
     "geopolitics",
     "commodities",
     "risk_sentiment",
+    "admin",
     "other",
 ]
 NewsImpact = Literal["high", "med", "low"]
@@ -579,17 +580,23 @@ class NewsItem(BaseModel):
     currencies: list[str] = Field(default_factory=list)
     category: NewsCategory = "other"
     impact: NewsImpact = "low"
-    impact_reason: str = Field(..., description="Rule that determined the impact label.")
+    impact_reason: str | None = Field(
+        None, description="Rule that determined the impact label; null if no rule matched."
+    )
+    is_routine: bool = Field(
+        False, description="Routine central-bank administrative, statistical, or general item."
+    )
     sentiment_hint: SentimentHint
     provider: str = Field(..., description="Provider that supplied the item, e.g. 'fed', 'gdelt'.")
 
 
 class NewsProviderStatus(BaseModel):
     provider: str
-    status: Literal["ok", "stale", "error", "disabled", "timeout"]
+    status: Literal["ok", "stale", "error", "disabled", "timeout", "refreshing"]
     items: int = 0
     cached: bool = False
     error: str | None = None
+    note: str | None = None
     fetched_at: str | None = None
 
 
@@ -621,6 +628,7 @@ class CalendarEvent(BaseModel):
 
 
 class CalendarResponse(BaseModel):
+    range: Literal["this_week", "next_week", "both"] = "this_week"
     data_source: str
     delayed: bool = True
     delay_note: str
@@ -643,7 +651,9 @@ class NewsSourceInfo(BaseModel):
     requires_key: bool = False
     enabled: bool = True
     ttl_seconds: int
-    status: Literal["ok", "stale", "error", "disabled", "timeout", "unknown"] = "unknown"
+    status: Literal["ok", "stale", "error", "disabled", "timeout", "refreshing", "unknown"] = (
+        "unknown"
+    )
     last_success_at: str | None = None
     last_error: str | None = None
     items: int | None = None

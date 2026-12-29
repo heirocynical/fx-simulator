@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import re
+import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -12,18 +14,20 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree
 
-from backend.news.classify import classify, sentiment_hint
+from backend.news.classify import classify, is_routine_central_bank, sentiment_hint
 from backend.schemas import CalendarEvent, NewsItem
 
 USER_AGENT = "fx-simulator/0.1 (educational forex simulator; headlines and links only)"
 SUMMARY_LIMIT = 300
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_QUERY = (
-    '("central bank" OR "interest rates" OR "exchange rate" OR "foreign exchange" OR forex '
-    'OR "Federal Reserve" OR "European Central Bank" OR "Bank of Japan" OR "Bank of England" '
-    'OR inflation OR "gold price" OR bullion) sourcelang:english'
+    '("central bank" OR "interest rates" OR "exchange rate" OR forex OR "Federal Reserve" '
+    'OR gold OR bullion OR silver OR platinum OR palladium OR "precious metals") '
+    "sourcelang:english"
 )
+GDELT_LASTUPDATE = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
 CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+CALENDAR_NEXT_URL = "https://nfs.faireconomy.media/ff_calendar_nextweek.json"
 
 TRACKING_PARAMS = re.compile(r"^(utm_|fbclid$|gclid$|mc_|ref$|cmpid$)")
 
@@ -106,6 +110,109 @@ RSS_FEEDS: list[FeedSpec] = [
         "Source: Bank of Canada",
         _CB_NOTE,
         ("CAD",),
+    ),
+]
+
+
+CENTRAL_BANK_PROVIDERS = frozenset(f.provider for f in RSS_FEEDS)
+
+RSS_FEEDS.extend(
+    [
+        FeedSpec(
+            "cnbc_markets",
+            "CNBC Markets",
+            "https://www.cnbc.com/id/15839069/device/rss/rss.html",
+            "https://www.cnbc.com/",
+            "Source: CNBC",
+            "Public RSS feed published for syndication. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+        ),
+        FeedSpec(
+            "cnbc_economy",
+            "CNBC Economy",
+            "https://www.cnbc.com/id/20910258/device/rss/rss.html",
+            "https://www.cnbc.com/",
+            "Source: CNBC",
+            "Public RSS feed published for syndication. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+        ),
+        FeedSpec(
+            "silver_institute",
+            "The Silver Institute",
+            "https://silverinstitute.org/feed/",
+            "https://silverinstitute.org/",
+            "Source: The Silver Institute",
+            "Public RSS feed. Terms are ambiguous about aggregation; "
+            "only headlines, short feed descriptions, and links are shown.",
+            ttl_seconds=3600,
+        ),
+    ]
+)
+
+# Considered but not fetched. Listed by /api/news/sources so users can see why.
+EXCLUDED_FEEDS = [
+    (
+        "yahoo_finance",
+        "Yahoo Finance headline RSS",
+        "https://finance.yahoo.com/",
+        "https://feeds.finance.yahoo.com/rss/2.0/headline",
+        "Excluded: feeds.finance.yahoo.com/robots.txt disallows all paths.",
+    ),
+    (
+        "marketwatch",
+        "MarketWatch RSS",
+        "https://www.marketwatch.com/",
+        "https://www.marketwatch.com/rss",
+        "Excluded: robots.txt prohibits automated collection without permission.",
+    ),
+    (
+        "mining_com",
+        "Mining.com RSS",
+        "https://www.mining.com/",
+        "https://www.mining.com/feed/",
+        "Excluded: the site returned HTTP 403 for robots.txt, its terms, and its feed.",
+    ),
+    (
+        "kitco",
+        "Kitco News RSS",
+        "https://www.kitco.com/",
+        "https://news.kitco.com/rss/kitconewsfeed.xml",
+        "Excluded: Kitco's terms prohibit copying or distributing content without authorization.",
+    ),
+    (
+        "investing_com",
+        "Investing.com RSS",
+        "https://www.investing.com/",
+        "https://www.investing.com/rss/news_1.rss",
+        "Excluded: Investing.com terms require written permission to reproduce data.",
+    ),
+    (
+        "fxstreet",
+        "FXStreet RSS",
+        "https://www.fxstreet.com/",
+        "https://www.fxstreet.com/rss/news",
+        "Excluded: no RSS-specific allowance; redistribution requires prior authorization.",
+    ),
+    (
+        "investinglive",
+        "ForexLive / investingLive RSS",
+        "https://investinglive.com/",
+        "https://investinglive.com/feed/",
+        "Excluded: its RSS page grants no specific rights to aggregate headlines.",
+    ),
+    (
+        "world_gold_council",
+        "World Gold Council RSS",
+        "https://www.gold.org/",
+        "https://www.gold.org/rss.xml",
+        "Excluded: the RSS feed returned old, unrelated pages and reuse requires authorization.",
+    ),
+    (
+        "lbma",
+        "LBMA",
+        "https://www.lbma.org.uk/",
+        "https://www.lbma.org.uk/newsroom",
+        "Excluded: no public RSS feed was found.",
     ),
 ]
 
@@ -194,6 +301,11 @@ def make_item(
     if summary and summary.lower() == title.lower():
         summary = None
     tags = classify(f"{title}. {summary or ''}", default_currencies)
+    routine = provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(title, summary)
+    if routine:
+        tags.category = "admin"
+        tags.impact = "low"
+        tags.impact_reason = "routine central-bank release"
     return NewsItem(
         id=stable_id(url, title),
         title=title,
@@ -209,7 +321,30 @@ def make_item(
         impact_reason=tags.impact_reason,
         sentiment_hint=sentiment_hint(f"{title}. {summary or ''}"),
         provider=provider,
+        is_routine=routine,
     )
+
+
+def reclassify(item: NewsItem) -> NewsItem:
+    """Apply current tagging rules to cached items without changing their identity."""
+    defaults: list[str] = []
+    for spec in RSS_FEEDS:
+        if spec.provider == item.provider:
+            defaults = list(spec.currencies)
+            break
+    tags = classify(f"{item.title}. {item.summary or ''}", defaults)
+    routine = item.provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(
+        item.title, item.summary
+    )
+    update = {
+        "instruments": tags.instruments,
+        "currencies": tags.currencies,
+        "category": "admin" if routine else tags.category,
+        "impact": "low" if routine else tags.impact,
+        "impact_reason": "routine central-bank release" if routine else tags.impact_reason,
+        "is_routine": routine,
+    }
+    return NewsItem.model_validate({**item.model_dump(), **update})
 
 
 def parse_feed(xml_text: str, spec: FeedSpec) -> list[NewsItem]:
@@ -269,6 +404,43 @@ def parse_gdelt(data: Any) -> list[NewsItem]:
             )
         )
     return items
+
+
+def parse_gdelt_bulk(content: bytes) -> list[NewsItem]:
+    """Extract relevant headlines from GDELT's 15-minute Global Knowledge Graph file."""
+    relevant = re.compile(
+        r"\b(forex|foreign exchange|exchange rates?|central banks?|federal reserve|"
+        r"european central bank|bank of (?:japan|england|canada)|fomc|ecb|"
+        r"interest rates?|inflation|currenc(?:y|ies)|u\.?s\.? dollar|"
+        r"gold|bullion|silver|platinum|palladium|precious metals|lbma|comex|"
+        r"yen|euro|sterling|oil prices|tariffs)\b",
+        re.IGNORECASE,
+    )
+    articles = []
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        info = z.infolist()[0]
+        if info.file_size > 80_000_000:
+            raise ValueError("GDELT bulk file is too large")
+        text = z.read(info).decode("utf-8", errors="replace")
+    for line in text.splitlines():
+        row = line.split("\t")
+        if len(row) < 27:
+            continue
+        m = re.search(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>", row[26])
+        if not m:
+            continue
+        title = html.unescape(m.group(1))
+        if not relevant.search(title) or not row[4].startswith(("http://", "https://")):
+            continue
+        articles.append(
+            {
+                "url": row[4],
+                "title": title,
+                "seendate": row[1][:8] + "T" + row[1][8:] + "Z",
+                "domain": row[3],
+            }
+        )
+    return parse_gdelt({"articles": articles})[:150]
 
 
 def _epoch(value: Any) -> str | None:
@@ -342,6 +514,13 @@ def parse_keyed(provider: str, data: Any) -> list[NewsItem]:
 IMPACT_MAP = {"high": "high", "medium": "med", "low": "low", "holiday": "holiday"}
 
 
+def _calendar_value(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = clean_text(str(value))
+    return text or None
+
+
 def parse_calendar(data: Any) -> list[CalendarEvent]:
     if not isinstance(data, list):
         raise ValueError("Unexpected calendar response")
@@ -366,9 +545,9 @@ def parse_calendar(data: Any) -> list[CalendarEvent]:
                 currency=currency,
                 title=title,
                 impact=impact,  # type: ignore[arg-type]
-                forecast=(row.get("forecast") or None),
-                previous=(row.get("previous") or None),
-                actual=(row.get("actual") or None),
+                forecast=_calendar_value(row.get("forecast")),
+                previous=_calendar_value(row.get("previous")),
+                actual=_calendar_value(row.get("actual")),
             )
         )
     events.sort(key=lambda e: e.time_utc)

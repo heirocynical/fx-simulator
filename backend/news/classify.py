@@ -133,9 +133,30 @@ CURRENCY_RULES: list[tuple[str, list[str]]] = [
 ]
 
 INSTRUMENT_RULES: list[tuple[str, list[str]]] = [
-    ("XAUUSD", [r"\bgold\b", r"\bbullion\b", r"\bXAU\b"]),
-    ("XAGUSD", [r"\bsilver\b", r"\bXAG\b"]),
-    ("XPTUSD", [r"\bplatinum\b", r"\bXPT\b"]),
+    (
+        "XAUUSD",
+        [
+            r"\bgold\b",
+            r"\bbullion\b",
+            r"\bXAU\b",
+            r"\bprecious[- ]metals?\b",
+            r"\bLBMA\b",
+            r"\bCOMEX\b",
+            r"\bWorld Gold Council\b",
+        ],
+    ),
+    (
+        "XAGUSD",
+        [
+            r"\bsilver\b",
+            r"\bXAG\b",
+            r"\bprecious[- ]metals?\b",
+            r"\bLBMA\b",
+            r"\bCOMEX\b",
+        ],
+    ),
+    ("XPTUSD", [r"\bplatinum\b", r"\bXPT\b", r"\bprecious[- ]metals?\b"]),
+    ("XPDUSD", [r"\bpalladium\b", r"\bXPD\b"]),
 ]
 
 KNOWN_CURRENCIES = {c for c, _ in CURRENCY_RULES} | {
@@ -241,6 +262,10 @@ CATEGORY_RULES: list[tuple[str, list[str]]] = [
             r"\bbullion\b",
             r"\bsilver\b",
             r"\bplatinum\b",
+            r"\bpalladium\b",
+            r"\bprecious[- ]metals?\b",
+            r"\bLBMA\b",
+            r"\bCOMEX\b",
             r"\boil\b",
             r"\bcrude\b",
             r"\bOPEC\b",
@@ -338,7 +363,19 @@ IMPACT_RULES: list[tuple[str, str, list[str]]] = [
     (
         "med",
         "market-moving commodity or risk news",
-        [r"\bgold\b", r"\bOPEC\b", r"\brecession\b", r"\bcurrency intervention\b"],
+        [
+            r"\bgold\b",
+            r"\bbullion\b",
+            r"\bsilver\b",
+            r"\bplatinum\b",
+            r"\bpalladium\b",
+            r"\bprecious[- ]metals?\b",
+            r"\bLBMA\b",
+            r"\bCOMEX\b",
+            r"\bOPEC\b",
+            r"\brecession\b",
+            r"\bcurrency intervention\b",
+        ],
     ),
 ]
 
@@ -422,7 +459,7 @@ class Classification:
     instruments: list[str] = field(default_factory=list)
     category: str = "other"
     impact: str = "low"
-    impact_reason: str = "no high- or medium-impact rule matched"
+    impact_reason: str | None = None
 
 
 def _matches(patterns: list[str], text: str) -> bool:
@@ -492,3 +529,105 @@ def sentiment_hint(text: str) -> SentimentHint:
     score = 0.0 if total == 0 else round((pos - neg) / total, 3)
     label = "positive" if score > 0.15 else "negative" if score < -0.15 else "neutral"
     return SentimentHint(score=score, label=label, heuristic=True)
+
+
+ROUTINE_PATTERNS = [
+    r"\\bcurrent account balances\\b",
+    r"\\bmonetary base\\b",
+    r"\\bmoney stock\\b",
+    r"\\bmarket operations by\\b",
+    r"\\btransactions (?:with the government|by)\\b",
+    r"\\bcollateral accepted\\b",
+    r"\\bprincipal figures\\b",
+    r"\\bamounts outstanding\\b",
+    r"\\btrends in the money market\\b",
+    r"\\bbasic figures\\b",
+    r"\\bbond market survey\\b",
+    r"\\bconsumption activity index\\b",
+    r"\\bdirect investment\\b",
+    r"\\bscams?\\b",
+    r"\\bwarning against\\b",
+    r"\\benforcement actions\\b",
+    r"\\bapproval of application\\b",
+    r"\\breappointed\\b",
+    r"\\bdeputy governor position\\b",
+    r"\\bquestionnaire\\b",
+    r"\\bcomment period\\b",
+    r"\\bchallenge winners\\b",
+    r"\\bpayment services\\b",
+    r"\\bforum\\b",
+    r"\bstandards advisory panel\b",
+    r"\bcourt of directors\b",
+    r"\bschedules?\b",
+    r"\bauctions?\b",
+    r"\bissuance calendar\b",
+    r"\b(?:committee|meeting) dates\b",
+    r"\bstatistics\b",
+    r"\bstatistical\b",
+    r"\b(?:accounts|balance of payments|flow of funds|liquidity indicators)\b",
+    r"\bbonds held by\b",
+    r"\baverage contract interest rates\b",
+    r"\bindicators for\b",
+    r"\b(?:producer|services|corporate goods) price index\b",
+    r"\bresearch paper\b",
+    r"\bworking paper\b",
+    r"\bIMES\b",
+    r"\bappoint(?:s|ed|ments?)\b",
+    r"\bnominat(?:e|ed|ion)\b",
+    r"\bresign(?:s|ed|ation)?\b",
+    r"\bstep(?:s|ping)? down\b",
+    r"\bfinalists?\b",
+    r"\bnew director\b",
+    r"\bbanknote.*\bdesign\b",
+    r"\bbank ?notes?\b",
+    r"\benforcement action\b",
+    r"\binvites? comments?\b",
+    r"\bconsultation\b",
+    r"\bannual report\b",
+    r"\binterim results\b",
+    r"\bprofit distribution\b",
+    r"\baward\b",
+    r"\bconference\b",
+    r"\bworkshop\b",
+    r"\btreasury stock\b",
+    r"\boperations? (?:plan|results)\b",
+    r"\bdevelopments in real exports\b",
+    r"\btranscript\b",
+]
+HIGH_VALUE_CENTRAL = re.compile(
+    r"\b(FOMC statement|monetary policy (?:decision|decisions|assessment|statement)|"
+    r"monetary policy summary|rate decision|summary of opinions|"
+    r"minutes of the (?:federal open market committee|monetary policy meeting)|"
+    r"bank rate (?:maintained|increased|reduced)|"
+    r"(?:raises|lowers|cuts|hikes|holds|maintains|keeps) (?:the |its )?"
+    r"(?:policy rate|interest rates?|bank rate|cash rate)|"
+    r"change in (?:the )?guideline for money market operations|currency intervention)\b",
+    re.IGNORECASE,
+)
+
+
+def is_routine_central_bank(title: str, summary: str | None = None) -> bool:
+    """Identify routine central-bank notices from the headline."""
+    text = re.sub(r"^\d{4}-\d{2}-\d{2}\s*-\s*", "", title)
+    if re.search(r"\b(schedule|dates for|dates of)\b", text, re.I):
+        return True
+    if HIGH_VALUE_CENTRAL.search(text):
+        # Commentary by an individual official is kept, but ordinary minutes of other
+        # committees are checked below.
+        return False
+    if any(re.search(p, text, re.IGNORECASE) for p in ROUTINE_PATTERNS):
+        return True
+    if re.search(r"\bminutes\b", text, re.I) and not re.search(
+        r"\b(FOMC|monetary policy|MPC|governing council)\b", text, re.I
+    ):
+        return True
+    if re.search(r"\b(speech|speaks|remarks|lecture|address|keynote|testimony)\b", text, re.I):
+        combined = f"{text} {summary or ''}"
+        if not re.search(
+            r"\b(monetary policy|inflation|interest rates?|policy rate|exchange rates?|"
+            r"recession|financial stability)\b",
+            combined,
+            re.I,
+        ):
+            return True
+    return False

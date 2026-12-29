@@ -11,9 +11,12 @@ import respx
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.news import service as news_service
 from backend.news.classify import classify, sentiment_hint
 from backend.news.providers import (
+    CALENDAR_NEXT_URL,
     CALENDAR_URL,
+    GDELT_LASTUPDATE,
     GDELT_URL,
     RSS_FEEDS,
     parse_calendar,
@@ -132,6 +135,9 @@ def _rss_for(provider: str) -> str:
 def news(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     for var in KEY_VARS:
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(news_service, "GDELT_MIN_INTERVAL", 0.0)
+    monkeypatch.setattr(news_service, "GDELT_BACKOFF_BASE", 0.0)
+    monkeypatch.setattr(news_service, "GDELT_GRACE", 5.0)
     service = NewsService(DiskCache(tmp_path / "cache"))
     monkeypatch.setattr(app.state, "news", service, raising=False)
     return TestClient(app), service
@@ -146,10 +152,12 @@ def mock_all(router: respx.MockRouter, failing: set[str] | None = None) -> None:
         else:
             route.respond(200, text=_rss_for(feed.provider))
     gdelt = router.get(GDELT_URL)
+    router.get(GDELT_LASTUPDATE).respond(404)
     if "gdelt" in failing:
         gdelt.respond(429, text="Please limit requests")
     else:
         gdelt.respond(200, json=GDELT)
+    router.get(CALENDAR_NEXT_URL).respond(404, text="Not Found")
     cal = router.get(CALENDAR_URL)
     if "forexfactory" in failing:
         cal.respond(429, text="Too many requests")
@@ -337,7 +345,10 @@ def test_category_rules(text: str, category: str) -> None:
 def test_impact_rules(text: str, impact: str) -> None:
     result = classify(text)
     assert result.impact == impact
-    assert result.impact_reason
+    if impact == "low":
+        assert result.impact_reason is None
+    else:
+        assert result.impact_reason
 
 
 def test_sentiment_hint_is_labeled_heuristic() -> None:
@@ -371,7 +382,14 @@ def test_news_endpoint_aggregates_sorts_and_reports_providers(news) -> None:
     assert res.status_code == 200
     data = res.json()
     assert data["count"] == len(data["items"]) > 0
-    times = [i["published_at"] for i in data["items"]]
+    ranks = {"high": 0, "med": 0, "low": 2}
+    order = [(ranks[i["impact"]], i["published_at"]) for i in data["items"]]
+    assert [r for r, _ in order] == sorted(r for r, _ in order)
+    for rank in (0, 1, 2):
+        times = [t for r, t in order if r == rank]
+        assert times == sorted(times, reverse=True)
+    filtered = client.get("/api/news?since=2020-01-01&limit=100").json()["items"]
+    times = [i["published_at"] for i in filtered]
     assert times == sorted(times, reverse=True)
     item = data["items"][0]
     for field in (

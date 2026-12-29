@@ -62,11 +62,14 @@ News (`/api/news`, `/api/news/calendar`, `/api/news/sources`) uses headlines, sh
 | Swiss National Bank | https://www.snb.ch/public/en/rss/pressrel | Source: Swiss National Bank |
 | RBA | https://www.rba.gov.au/rss/rss-cb-media-releases.xml | Source: Reserve Bank of Australia (most site material CC BY 4.0) |
 | Bank of Canada | https://www.bankofcanada.ca/content_type/press-releases/feed/ | Source: Bank of Canada |
-| GDELT DOC 2.0 | https://api.gdeltproject.org/api/v2/doc/doc | Source: The GDELT Project. Rate-limited to about one request per 5 seconds; may be unavailable from some networks |
+| CNBC Markets | https://www.cnbc.com/id/15839069/device/rss/rss.html | Source: CNBC. Public RSS; terms are ambiguous about aggregation |
+| CNBC Economy | https://www.cnbc.com/id/20910258/device/rss/rss.html | Source: CNBC. Public RSS; terms are ambiguous about aggregation |
+| The Silver Institute | https://silverinstitute.org/feed/ | Source: The Silver Institute. Public RSS; terms are ambiguous about aggregation |
+| GDELT DOC 2.0 | https://api.gdeltproject.org/api/v2/doc/doc | Source: The GDELT Project. Refreshed in the background; falls back to GDELT's 15-minute data files |
 | ForexFactory calendar | https://nfs.faireconomy.media/ff_calendar_thisweek.json | Source: ForexFactory. Cached for 6 hours because the export is rate-limited |
 | Finnhub, Alpha Vantage, NewsAPI | optional | Enabled only when `FINNHUB_API_KEY`, `ALPHAVANTAGE_API_KEY`, or `NEWSAPI_KEY` is set. See `.env.example`. Finnhub terms restrict redistribution to personal use |
 
-Not included: FXStreet RSS (terms prohibit redistribution without prior authorization) and ForexLive/investingLive RSS (terms do not clearly allow aggregating headlines).
+Not included: FXStreet RSS (terms prohibit redistribution without prior authorization), ForexLive/investingLive RSS (no RSS-specific aggregation allowance found), Kitco and Investing.com RSS (terms restrict reproduction), Yahoo Finance and MarketWatch RSS (robots.txt disallows automated access), Mining.com (HTTP 403), World Gold Council (outdated feed and restricted reuse), and LBMA (no public RSS feed found). The reason for each is also returned by `/api/news/sources` for disabled sources.
 
 ## API Contract
 
