@@ -1,0 +1,45 @@
+interface SparklineProps {
+  values: number[];
+  positive: boolean;
+  label: string;
+}
+
+export function Sparkline({ values, positive, label }: SparklineProps) {
+  if (values.length < 2) return null;
+  const w = 96;
+  const h = 28;
+  const pad = 2;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+
+  const points = values
+    .map((v, idx) => {
+      const x = pad + (idx / (values.length - 1)) * (w - pad * 2);
+      const y = h - pad - ((v - min) / span) * (h - pad * 2);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    })
+    .join(" ");
+
+  const stroke = positive ? "var(--good)" : "var(--bad)";
+
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={"0 0 " + w + " " + h}
+      role="img"
+      aria-label={label}
+      className="block shrink-0"
+    >
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  );
+}
