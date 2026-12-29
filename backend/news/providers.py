@@ -300,7 +300,7 @@ def make_item(
     summary = truncate(clean_text(summary))
     if summary and summary.lower() == title.lower():
         summary = None
-    tags = classify(f"{title}. {summary or ''}", default_currencies)
+    tags = classify(f"{title}. {summary or ''}", default_currencies, provider=provider)
     routine = provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(title, summary)
     if routine:
         tags.category = "admin"
@@ -332,7 +332,7 @@ def reclassify(item: NewsItem) -> NewsItem:
         if spec.provider == item.provider:
             defaults = list(spec.currencies)
             break
-    tags = classify(f"{item.title}. {item.summary or ''}", defaults)
+    tags = classify(f"{item.title}. {item.summary or ''}", defaults, provider=item.provider)
     routine = item.provider in CENTRAL_BANK_PROVIDERS and is_routine_central_bank(
         item.title, item.summary
     )

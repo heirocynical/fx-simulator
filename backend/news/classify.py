@@ -132,32 +132,7 @@ CURRENCY_RULES: list[tuple[str, list[str]]] = [
     ("MXN", [r"\bBanxico\b", r"\bpeso\b", r"\bMXN\b", r"\bMexico\b"]),
 ]
 
-INSTRUMENT_RULES: list[tuple[str, list[str]]] = [
-    (
-        "XAUUSD",
-        [
-            r"\bgold\b",
-            r"\bbullion\b",
-            r"\bXAU\b",
-            r"\bprecious[- ]metals?\b",
-            r"\bLBMA\b",
-            r"\bCOMEX\b",
-            r"\bWorld Gold Council\b",
-        ],
-    ),
-    (
-        "XAGUSD",
-        [
-            r"\bsilver\b",
-            r"\bXAG\b",
-            r"\bprecious[- ]metals?\b",
-            r"\bLBMA\b",
-            r"\bCOMEX\b",
-        ],
-    ),
-    ("XPTUSD", [r"\bplatinum\b", r"\bXPT\b", r"\bprecious[- ]metals?\b"]),
-    ("XPDUSD", [r"\bpalladium\b", r"\bXPD\b"]),
-]
+METAL_PAIRS = ("XAUUSD", "XAGUSD", "XPTUSD", "XPDUSD")
 
 KNOWN_CURRENCIES = {c for c, _ in CURRENCY_RULES} | {
     "SEK",
@@ -477,7 +452,106 @@ def _hit(patterns: list[str], text: str) -> bool:
     return False
 
 
-def classify(text: str, default_currencies: list[str] | None = None) -> Classification:
+METAL_EXCLUSIONS = re.compile(
+    r"\b(?:"
+    r"gold[\s-]+rush(?:es)?|golden|goldman(?:\s+sachs)?|"
+    r"(?:gold|silver|platinum)[\s-]+medals?|(?:gold|silver)[\s-]+medall?ists?|"
+    r"silver[\s-]+linings?|silver[\s-]+screen|"
+    r"platinum[\s-]+(?:credit[\s-]+)?cards?|platinum[\s-]+(?:records?|albums?|award|status|jubilee)|"
+    r"(?:gold|silver|platinum)[\s-]+(?:anniversary|wedding|jubilee)|"
+    r"gold[\s-]+coast|silver[\s-]+hair"
+    r")\b",
+    re.IGNORECASE,
+)
+GOLD_STANDARD = re.compile(r"\bgold[\s-]+standard\b", re.IGNORECASE)
+MONETARY_CONTEXT = re.compile(
+    r"\b(?:currenc(?:y|ies)|monetary|central\s+banks?|dollar|exchange[\s-]+rates?|"
+    r"bretton\s+woods|convertibility|inflation|reserves?)\b",
+    re.IGNORECASE,
+)
+METAL_MARKET_CONTEXT = re.compile(
+    r"\b(?:prices?|priced|pricing|bullion|(?:troy\s+)?ounces?|oz|"
+    r"XAU(?:USD)?|XAG(?:USD)?|XPT(?:USD)?|XPD(?:USD)?|COMEX|LBMA|"
+    r"precious[\s-]+metals?|spot|futures|"
+    r"markets?|rally|rallies|rallying|sell[\s-]?off|trad(?:e|es|ed|ing|ers)|"
+    r"invest(?:ment|ments|or|ors|ing)|ETFs?|safe[\s-]+haven|"
+    r"supply|supplies|demand|exports?|imports?|inventor(?:y|ies)|reserves?|"
+    r"holdings?|mining|miners?|loans?)\b"
+    r"|(?:\$|€|£)\s?\d",
+    re.IGNORECASE,
+)
+METAL_MOVE = re.compile(
+    r"\b(?:gold|silver|platinum|palladium)"
+    r"(?:(?:\s*,\s*|\s+and\s+|\s*&\s*)(?:gold|silver|platinum|palladium))*"
+    r"\s+(?:also\s+)?(?:falls?|fell|rises?|rose|"
+    r"slides?|slid|climbs?|gains?|drops?|dropped|jumps?|jumped|"
+    r"surges?|surged|rall(?:y|ies|ied)|slumps?|slumped|stead(?:y|ies)|"
+    r"rebounds?|recover(?:s|ed)?|retreats?|"
+    r"hits?\s+(?:a\s+)?(?:record|high|low)|ends?\s+(?:higher|lower)|"
+    r"extends?\s+(?:gains|losses))\b",
+    re.IGNORECASE,
+)
+
+
+def _metal_context(text: str, provider: str | None = None) -> tuple[str, set[str]]:
+    """Return text without non-market metal mentions, and the metals to tag."""
+    found: set[str] = set()
+    sentences = re.split(r"(?<=[.!?;])\s+", text)
+    cleaned: list[str] = []
+    for sentence in sentences:
+        sentence = METAL_EXCLUSIONS.sub(" ", sentence)
+        if GOLD_STANDARD.search(sentence):
+            without = GOLD_STANDARD.sub(" ", sentence)
+            monetary = bool(MONETARY_CONTEXT.search(without))
+            sentence = GOLD_STANDARD.sub("gold" if monetary else " ", sentence)
+            if monetary:
+                found.add("XAU")
+        has_context = bool(METAL_MARKET_CONTEXT.search(sentence) or METAL_MOVE.search(sentence))
+        if provider == "silver_institute":
+            found.add("XAG")
+
+        def detect(pattern: str, value: str = sentence) -> bool:
+            return bool(re.search(pattern, value, re.IGNORECASE))
+
+        for metal, word in (
+            ("XAU", "gold"),
+            ("XAG", "silver"),
+            ("XPT", "platinum"),
+            ("XPD", "palladium"),
+        ):
+            if detect(rf"\b{metal}(?:USD)?\b"):
+                found.add(metal)
+            if has_context and detect(rf"\b{word}\b"):
+                found.add(metal)
+        if detect(r"\bworld gold council\b"):
+            found.add("XAU")
+        other_bullion = detect(r"\b(?:silver|platinum|palladium)[\s-]+bullion\b")
+        # A bullion dealer mentioned in a silver-specific article does not imply gold.
+        silver_only = provider == "silver_institute" and not detect(r"\bgold\b")
+        if detect(r"\bbullion\b") and not other_bullion and not silver_only:
+            found.add("XAU")
+        if detect(r"\bprecious[\s-]+metals?\b"):
+            found.update(("XAU", "XAG", "XPT"))
+        if detect(r"\b(?:COMEX|LBMA)\b"):
+            found.update(("XAU", "XAG"))
+
+        for metal, word in (
+            ("XAU", "gold"),
+            ("XAG", "silver"),
+            ("XPT", "platinum"),
+            ("XPD", "palladium"),
+        ):
+            if metal not in found:
+                sentence = re.sub(rf"\b{word}\b", " ", sentence, flags=re.IGNORECASE)
+        cleaned.append(sentence)
+    return " ".join(cleaned), found
+
+
+def classify(
+    text: str,
+    default_currencies: list[str] | None = None,
+    provider: str | None = None,
+) -> Classification:
     result = Classification()
     currencies: list[str] = list(default_currencies or [])
     instruments: list[str] = []
@@ -496,9 +570,10 @@ def classify(text: str, default_currencies: list[str] | None = None) -> Classifi
                 if c not in currencies:
                     currencies.append(c)
 
-    for inst, patterns in INSTRUMENT_RULES:
-        if _hit(patterns, text):
-            metal = inst[:3]
+    text, metals = _metal_context(text, provider)
+    for inst in METAL_PAIRS:
+        metal = inst[:3]
+        if metal in metals:
             for code in (metal, inst):
                 if code not in instruments:
                     instruments.append(code)
