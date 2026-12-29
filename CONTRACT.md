@@ -33,7 +33,7 @@ Every market-data and simulation response includes:
 | `POST` | `/api/game/round` | `game_round.json` | Start hidden-cutoff candlestick replay round (zero date/future leakage) |
 | `POST` | `/api/game/reveal` | `game_reveal.json` | Submit prediction + evidence checklist, reveal outcome & score |
 | `GET` | `/api/game/stats` | `game_stats.json` | Per-user accuracy, streaks, calibration, per-pair & per-evidence stats |
-| `GET` | `/api/docs` | `docs_list.json` | List of learning guides |
+| `GET` | `/api/docs` | `docs_list.json` | List of learning guides; optional `?category=` filter |
 | `GET` | `/api/docs/{slug}` | `doc_detail.json` | Single learning guide in Markdown |
 
 ## Important Engine Guarantees
@@ -43,3 +43,19 @@ Every market-data and simulation response includes:
 3. **Metals Proxy Labeling:** Intraday/historical OHLC for XAU/XAG/XPT from `yfinance` uses COMEX/NYMEX futures proxies (`GC=F`, `SI=F`, `PL=F`), flagged via `is_proxy: true` and `proxy_note`. Live spot metals quotes come from `gold_api`.
 4. **Game No-Leakage:** `/api/game/round` returns `AnonymousBar` objects indexed `0..N-1` with real timestamps stripped; dates are revealed only in `/api/game/reveal`.
 5. **Error Format:** Standard FastAPI `{"detail": "..."}` JSON with HTTP 400/404/422/502/503 status codes.
+
+## Learning docs navigation
+
+`GET /api/docs` returns every guide sorted by ascending `order`. Each item, and the detail response from `GET /api/docs/{slug}`, includes:
+
+- `category` (`string`): display name of the navigation group, either `"Learn"` or `"Market drivers"`.
+- `section` (`string`): stable identifier for the same group, either `"learn"` or `"market-drivers"`.
+- `order` (`integer`): existing field; unique across the bundled guides and ascending. Use it to sort guides within each group.
+
+To build a grouped navigation, group items by `category`, show **Learn** before **Market drivers**, and sort each group by `order`. The `08-guide-index` guide lists every guide.
+
+Optional filtering: `GET /api/docs?category=learn` or `GET /api/docs?category=market-drivers`. The parameter also accepts the display names (`Learn`, `Market drivers`), ignoring case. An unknown value returns HTTP 422.
+
+Compatibility: no existing fields or slugs were removed or renamed. Calling `/api/docs` without parameters returns the full list as before, and `01-forex-basics` remains the first guide. Files without a frontmatter `category` default to `Learn`. Markdown frontmatter sets `category: Learn` or `category: Market drivers`; a `section` key is also accepted as a fallback.
+
+Cross-links between guides use relative Markdown links such as `[Docs index](08-guide-index.md)`. The UI can map a link ending in `.md` to the guide whose slug is the filename without the extension (for example, `/learn/08-guide-index`).

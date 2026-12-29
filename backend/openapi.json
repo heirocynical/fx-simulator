@@ -687,6 +687,26 @@
         ],
         "summary": "List Docs",
         "operationId": "list_docs_api_docs_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter: 'Learn' / 'learn' or 'Market drivers' / 'market-drivers'.",
+              "title": "Category"
+            },
+            "description": "Optional filter: 'Learn' / 'learn' or 'Market drivers' / 'market-drivers'."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -694,6 +714,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DocsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1220,7 +1250,8 @@
           },
           "order": {
             "type": "integer",
-            "title": "Order"
+            "title": "Order",
+            "description": "Position in the full guide list, ascending."
           },
           "reading_time_min": {
             "type": "integer",
@@ -1232,6 +1263,18 @@
             },
             "type": "array",
             "title": "Tags"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Navigation group display name: 'Learn' or 'Market drivers'.",
+            "default": "Learn"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "Stable navigation group id: 'learn' or 'market-drivers'.",
+            "default": "learn"
           },
           "content_markdown": {
             "type": "string",
@@ -1271,7 +1314,8 @@
           },
           "order": {
             "type": "integer",
-            "title": "Order"
+            "title": "Order",
+            "description": "Position in the full guide list, ascending."
           },
           "reading_time_min": {
             "type": "integer",
@@ -1283,6 +1327,18 @@
             },
             "type": "array",
             "title": "Tags"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Navigation group display name: 'Learn' or 'Market drivers'.",
+            "default": "Learn"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "Stable navigation group id: 'learn' or 'market-drivers'.",
+            "default": "learn"
           }
         },
         "type": "object",

@@ -292,8 +292,16 @@ async def get_game_stats(
 
 
 @app.get("/api/docs", response_model=DocsListResponse, tags=["docs"])
-async def list_docs() -> DocsListResponse:
-    return _docs().list_docs()
+async def list_docs(
+    category: str | None = Query(
+        None,
+        description="Optional filter: 'Learn' / 'learn' or 'Market drivers' / 'market-drivers'.",
+    ),
+) -> DocsListResponse:
+    try:
+        return _docs().list_docs(category=category)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/docs/{slug}", response_model=DocDetailResponse, tags=["docs"])
