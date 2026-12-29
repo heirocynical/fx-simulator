@@ -51,4 +51,23 @@ describe("aggregateNewsMarkers", () => {
       { time: dense[60], impact: "medium", count: 1, label: "M", headlines: ["D"] },
     ]);
   });
+  it("keeps displayed markers separated across cluster boundaries", () => {
+    const dense = Array.from({ length: 120 }, (_, i) => start + i * day);
+    const groups = aggregateNewsMarkers(
+      [
+        { time: dense[10], text: "A", impact: "medium" },
+        { time: dense[14], text: "B", impact: "high" },
+        { time: dense[15], text: "C", impact: "medium" },
+        { time: dense[16], text: "D", impact: "medium" },
+        { time: dense[22], text: "E", impact: "medium" },
+      ],
+      dense
+    );
+    const result = clusterNewsMarkers(groups, dense);
+    expect(result.map((marker) => marker.label)).toEqual(["H 4", "M"]);
+    expect(result.flatMap((marker) => marker.headlines)).toEqual(["A", "B", "C", "D", "E"]);
+    for (let i = 1; i < result.length; i++) {
+      expect((result[i].time - result[i - 1].time) / day).toBeGreaterThanOrEqual(5);
+    }
+  });
 });
