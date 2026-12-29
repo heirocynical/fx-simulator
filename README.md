@@ -47,6 +47,8 @@ make test-live
 make lint
 ```
 
+**Optional:** Add FINNHUB_API_KEY to .env for richer metals and market news (personal use only; Finnhub's terms prohibit redistribution). See [.env.example](.env.example) for the available settings, and export the variables before starting the server.
+
 ## Data sources and attribution
 
 Market data: Frankfurter (ECB reference rates), Open ExchangeRate-API (open.er-api.com), gold-api.com, and Yahoo Finance via `yfinance`.
